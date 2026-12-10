@@ -107,6 +107,8 @@ export async function GET() {
     response.checks.redis.status = "error"
     response.checks.redis.error =
       error instanceof Error ? error.message : "Redis connection failed"
+    // Redis 故障应降级，但保留数据库故障的 unhealthy 状态。
+    if (response.status === "healthy") response.status = "degraded"
     // 注意：Redis 失败不立即标记为 unhealthy，因为某些功能可能降级
     // 如果需要强制 Redis 可用，取消下面的注释
     // response.status = "unhealthy"

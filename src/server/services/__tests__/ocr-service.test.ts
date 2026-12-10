@@ -1,5 +1,11 @@
 import { OCRService } from '../ocr-service'
 import path from 'path'
+import Tesseract from 'tesseract.js'
+
+jest.mock('tesseract.js', () => ({
+  __esModule: true,
+  default: { createWorker: jest.fn(), PSM: { SINGLE_BLOCK: '6' } },
+}))
 
 describe('OCRService', () => {
   let ocrService: OCRService
@@ -23,11 +29,18 @@ describe('OCRService', () => {
   })
 
   it('should detect amount mismatch', async () => {
+    const terminate = jest.fn().mockResolvedValue(undefined)
+    jest.mocked(Tesseract.createWorker).mockResolvedValue({
+      setParameters: jest.fn().mockResolvedValue(undefined),
+      recognize: jest.fn().mockRejectedValue(new Error('Invalid image')),
+      terminate,
+    } as unknown as Awaited<ReturnType<typeof Tesseract.createWorker>>)
     const result = await ocrService.recognizePaymentProof('fake-path', 100.50)
 
     // With fake path, should handle gracefully
     expect(result).toBeDefined()
     expect(result.ocrAmount).toBeNull()
     expect(result.isMatched).toBe(false)
+    expect(terminate).toHaveBeenCalledTimes(1)
   })
 })

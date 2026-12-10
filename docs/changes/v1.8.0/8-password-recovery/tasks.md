@@ -14,3 +14,25 @@ status: in_progress
 - [x] 应用认证恢复与 worker Prisma 迁移，并完成 Jest、TypeScript 和生产构建验证。
 - [ ] 在隔离环境完成独立数据库、真实 Redis/SMTP 的普通、管理员、代重置和 CLI 恢复验收。
 - [ ] 在 Vercel 生产环境确认外部定时器触发、启用 worker、验证普通用户与管理员 OTP 及故障恢复；完成质量门禁、更新发布证据并创建 v1.8.0 tag 和 GitHub Release。
+
+## 收口验证记录（2026-12-10）
+
+- ESLint 和 Jest 忽略本地 `.netlify` 构建产物。测试环境保留 Undici 所需 `MessagePort`，移除导致 React Scheduler 悬挂的 Node `MessageChannel`。OCR 单元测试使用可控 Worker，服务在识别失败时通过 `finally` 释放 Worker。
+- `npm test -- --runInBand --silent` 自然退出，116 套件通过、431 项通过、1 项跳过。`npm run lint` 退出码 0，保留 3 条现有警告。类型检查、密钥审计、文档检查和生产构建通过。
+- 初始检查发现 Vercel 配置的 Redis 地址经公共 DNS 查询返回名称不存在，本地直连返回 `ENOTFOUND`；后续已创建替换实例并验证，见生产收信与调度补充记录。
+- 初始数据库检查发现 worker 心跳过期；受保护端点人工触发返回 `SUCCEEDED`、`processed=0`、`delivered=0`。当时该结果只证明人工请求可达，后续外部调度与收件证据见补充记录。
+- 初始发布待项包括 Redis、真实收件与外部调度；这些项目已有后续证据。隔离环境完整验收和故障恢复仍待完成，tag 与 GitHub Release 暂不创建。
+- 新增健康检查回归，Redis 失败时总体状态为 `degraded`，数据库故障仍为 `unhealthy`。定向测试先失败后修复通过，2 项通过。
+- 本地 SMTP TLS 连接检查返回 `ESOCKET`（`CONN`）；该本地探针未发信。生产 SMTP 后续通过两封真实收件完成验证，见补充记录。
+- Redis 替换实例 `solo-sales` 位于 AWS Singapore，使用 Free Tier，REST 地址为 `https://inviting-alpaca-251480.upstash.io`。Vercel 环境配置与本地环境文件已更新，token 不进入文档或 Git。真实 PING、短期键读写与 Lua 测试通过，测试键已清理。
+- 新配置部署时暴露 npm `Invalid Version`，锁文件中的 `jspdf/node_modules/dompurify` 为缺版本残缺条目。修复后安装预检通过，修复提交 `22994d9` 已推送 main，Vercel 触发部署 `dpl_4uyYVgv4sxtUrxdj8cXDXKdoT3Dg`。
+- Redis 替换及锁文件修复部署已达到 `READY`。生产域名 `/api/health` 当时总体 `healthy`，数据库、Redis、worker 均为 `ok`，Redis 探针延迟 112 ms；后续收信和定时触发证据见补充记录。
+
+## 生产收信与调度补充记录（2026-12-10）
+
+- 用户提供普通顾客与管理员两个测试邮箱的收件截图，分别确认两类密码重置 OTP 已到达；截图中的验证码未抄录或加入仓库文档。
+- 普通顾客测试账号此前不存在，按用户要求直接写入生产数据库，角色为 `user`，邮箱保持未验证；Better Auth 密码哈希已保存，未创建会话，也未发送注册验证邮件。
+- 两个生产密码重置请求均返回 `202`，对应 `AUTH_EMAIL_DISPATCH` 任务均为 `COMPLETED`；结合收件截图，确认 SMTP 接受且收件箱收到邮件。
+- 用户提供的 cron-job.org 设置截图显示任务已启用、每分钟运行并保存响应历史。生产数据库后续出现 `SCHEDULED` 运行记录：`09:19:15Z`、`09:20:15Z`、`09:21:05Z`；worker 健康状态为 `ok`。`SKIPPED` 记录来自 worker 自身 5 分钟执行间隔门控。
+- 最新线上健康检查总体 `healthy`，数据库、Redis 和认证邮件 worker 均为 `ok`。
+- 隔离数据库、Redis、SMTP 下的委派重置、CLI 恢复、邮箱变更双验证码及完整故障恢复流程尚未完成；不得将完整 #8 验收或发布门禁标记为完成。

@@ -36,13 +36,17 @@ export class OCRService {
       const worker = await Tesseract.createWorker('chi_sim+eng')
 
       // 设置参数
-      await worker.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-        tessedit_char_whitelist: '0123456789.¥:：-年月日时分秒支付宝微信'
-      })
-
-      const { data } = await worker.recognize(imagePath)
-      await worker.terminate()
+      let data: Awaited<ReturnType<typeof worker.recognize>>["data"]
+      try {
+        await worker.setParameters({
+          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+          tessedit_char_whitelist: '0123456789.¥:：-年月日时分秒支付宝微信'
+        })
+        data = (await worker.recognize(imagePath)).data
+      } finally {
+        // 识别或参数设置失败时也必须释放 Worker。
+        await worker.terminate()
+      }
 
       const rawText = data.text
       const confidence = data.confidence / 100

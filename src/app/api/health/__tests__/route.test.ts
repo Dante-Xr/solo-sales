@@ -82,7 +82,7 @@ describe("/api/health", () => {
 
       expect(response.status).toBe(200)
       expect(body.success).toBe(true)
-      expect(body.status).toBe("healthy")
+      expect(body.status).toBe("degraded")
       expect(body.data.checks.database.status).toBe("ok")
       expect(body.data.checks.redis).toMatchObject({
         status: "error",

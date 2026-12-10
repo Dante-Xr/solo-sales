@@ -30,6 +30,7 @@ const eslintConfig = defineConfig([
   },
   globalIgnores([
     ".next/**",
+    ".netlify/**",
     ".venv/**",
     "out/**",
     "build/**",
