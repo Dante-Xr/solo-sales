@@ -52,7 +52,7 @@ export async function confirmUserPasswordReset(input: { email: string; otp: stri
   }
   await prisma.verification.delete({ where: { id: verification.id } })
   const token = randomUUID()
-  await prisma.verification.create({ data: { id: `reset-password:${token}`, identifier: "password-reset:user", value: user.id, expiresAt: new Date(Date.now() + 60_000) } })
+  await prisma.verification.create({ data: { id: `reset-password:${token}`, identifier: `reset-password:${token}`, value: user.id, expiresAt: new Date(Date.now() + 60_000) } })
   try {
     await auth.api.resetPassword({ body: { token, newPassword: input.password } })
   } catch {

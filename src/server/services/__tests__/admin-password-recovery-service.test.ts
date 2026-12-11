@@ -42,6 +42,8 @@ describe("confirmAdminPasswordReset", () => {
       password: "Secure!Password1",
     })).resolves.toBe(true)
 
+    const resetToken = (prisma.verification.create as jest.Mock).mock.calls[0][0].data
+    expect(resetToken.identifier).toBe(resetToken.id)
     expect(prisma.adminUser.update).not.toHaveBeenCalled()
   })
 })

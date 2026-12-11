@@ -28,7 +28,7 @@ export async function confirmAdminPasswordReset(input: { email: string; otp: str
   }
   await prisma.verification.delete({ where: { id: verification.id } })
   const token = randomUUID()
-  await prisma.verification.create({ data: { id: `reset-password:${token}`, identifier: "password-reset:admin", value: user.id, expiresAt: new Date(Date.now() + 60_000) } })
+  await prisma.verification.create({ data: { id: `reset-password:${token}`, identifier: `reset-password:${token}`, value: user.id, expiresAt: new Date(Date.now() + 60_000) } })
   try { await auth.api.resetPassword({ body: { token, newPassword: input.password } }) } catch { return reject(input, email, secret, RecoveryFailureCode.DEPENDENCY_UNAVAILABLE) }
   await recordAccountRecoveryAudit({ db: prisma, event: { scope: "ADMIN_PASSWORD_RESET", result: "ACCEPTED", email, ipAddress: input.ipAddress, hmacSecret: secret } })
   return true

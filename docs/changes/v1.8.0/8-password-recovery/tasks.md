@@ -36,3 +36,11 @@ status: in_progress
 - 用户提供的 cron-job.org 设置截图显示任务已启用、每分钟运行并保存响应历史。生产数据库后续出现 `SCHEDULED` 运行记录：`09:19:15Z`、`09:20:15Z`、`09:21:05Z`；worker 健康状态为 `ok`。`SKIPPED` 记录来自 worker 自身 5 分钟执行间隔门控。
 - 最新线上健康检查总体 `healthy`，数据库、Redis 和认证邮件 worker 均为 `ok`。
 - 隔离数据库、Redis、SMTP 下的委派重置、CLI 恢复、邮箱变更双验证码及完整故障恢复流程尚未完成；不得将完整 #8 验收或发布门禁标记为完成。
+
+## 隔离验收补充记录（2026-12-11）
+
+- 使用本机独立 PostgreSQL 16 和 Redis 7 容器验收，未连接生产数据库或 Redis。当前 Prisma schema 可由 `prisma db push` 建立；空库执行 `prisma migrate deploy` 在 `20260717120000_account_recovery_audit` 失败，因为仓库迁移链未包含创建既有 `user` 基表的基线迁移。该失败发生在临时数据库。
+- 使用隔离数据库、真实 Redis 7（经本机 Upstash REST 兼容桥）、模拟 SMTP 和当前 Better Auth 实现，覆盖普通与管理员密码重置、密码更新、会话撤销、委派重置、CLI 恢复与 token 重放拒绝、邮箱变更双验证码、限流、SMTP 失败重试、Redis 故障、worker 失败、十五分钟死信和审计脱敏；11 项断言通过。邮箱变更按规格模拟 SMTP。
+- 隔离执行发现普通与管理员重置写入的 Better Auth 内部 verification `identifier` 与令牌 ID 不一致，导致真实 Better Auth 将有效 OTP 判为无效。已修复两个服务，并增加回归测试：`src/server/services/__tests__/password-recovery-service.test.ts`、`src/server/services/__tests__/admin-password-recovery-service.test.ts`。
+- 在受限与提权的本机进程中，外部 SMTP 均在 TLS 握手前断开；本轮没有向测试邮箱发送邮件。隔离环境中的真实 SMTP 收件仍未验收，不能勾选完整隔离验收任务，也不能创建 `v1.8.0` tag / GitHub Release。
+- 修复后的质量门禁：Jest 117 套件通过、432 项通过、1 项跳过；类型检查和 Next.js 生产构建通过；lint 退出码 0，保留 3 条既有 warning；密钥审计和文档校验通过。
