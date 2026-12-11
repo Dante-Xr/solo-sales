@@ -14,9 +14,9 @@
 
 SoloSales 是一个基于 Next.js 16 App Router 的全栈独立站电商项目。它采用模块化单体架构，前台商城、后台管理、支付、订单、商品、营销、积分、联盟分销、数据分析、RAG 智能客服和运维验证脚本都在同一个代码库内交付。
 
-当前 README 反映 v1.8.0 代码状态：项目包含多支付提供商抽象层、订单状态机、后台 RBAC，以及普通用户和管理员分域的邮箱验证码密码恢复。认证邮件使用加密持久化队列，由外部定时器调用受保护的 Vercel Route Handler 唤醒，并受后台任务调度配置控制；v1.8.0 尚待真实生产依赖验收和 Git tag。
+当前 README 反映 v1.8.0 发布状态：项目包含多支付提供商抽象层、订单状态机、后台 RBAC，以及普通用户和管理员分域的邮箱验证码密码恢复。认证邮件使用加密持久化队列，由外部定时器调用受保护的 Vercel Route Handler 唤醒，并受后台任务调度配置控制；v1.8.0 已于 2026-12-11 完成验收并发布。
 
-说明：当前代码版本为 `1.8.0`；最新发布 Git tag 仍为 `v1.7.9`。发布状态、验收边界和证据见 [`docs/releases/manifest.json`](docs/releases/manifest.json)。
+说明：当前代码版本为 `1.8.0`；最新发布 Git tag 为 `v1.8.0`。发布状态、验收边界和证据见 [`docs/releases/manifest.json`](docs/releases/manifest.json)。
 
 ---
 
@@ -519,7 +519,7 @@ $env:BASELINE_BASE_URL="http://127.0.0.1:3000"; npm run perf:baseline
 
 最近版本：
 
-- **v1.8.0**（进行中）— 已实现邮件 OTP 恢复、管理员身份安全收敛、加密认证邮件队列和后台可管理的 worker；待 Vercel 外部定时器与真实 SMTP/Redis 验收、发布证据更新和 tag。
+- **v1.8.0**（2026-12-11）— 邮箱 OTP 恢复、管理员身份安全收敛、加密认证邮件队列和 worker 完成生产与隔离验收；普通、管理员、委派、双验证码邮箱变更及 CLI 恢复流程已验证。
 - **v1.7.6**（2026-07-03）— 类型安全修复：补齐 Alipay / WeChat Pay / PayPal 类型声明，收紧支付、缓存、Bundle、Affiliate 和 Prisma 类型边界，新增 `npm run type-check`。
 - **v1.7.3**（2026-07-02）— PayPal Business 集成：支持独立站 PayPal Checkout、capture、webhook 和环境变量检查。
 - **v1.7.0**（2026-06-28）— 多支付提供商抽象层完成：支持Stripe/Alipay/WeChatPay，统一CheckoutService，OrderStateMachine状态机，Webhook幂等性保证。使用TDD方法开发，327个测试100%通过。
@@ -535,7 +535,7 @@ $env:BASELINE_BASE_URL="http://127.0.0.1:3000"; npm run perf:baseline
 
 - v1.5 不承诺 10 万 QPS，只建立高并发准备能力和验证门禁。
 - v1.7 多支付抽象（Alipay / WeChatPay）已在 `main` 分支合并，生产就绪。需配置相应环境变量启用。
-- v1.8.0 的认证邮件 worker 默认停用。Vercel 部署需要配置外部定时器每分钟 `POST /api/internal/auth-email-jobs/scheduled` 并携带 `AUTH_EMAIL_WORKER_TOKEN`，完成依赖预检和真实邮箱验收后，再由授权管理员在“系统设置 > 任务调度”启用。
+- 新环境的认证邮件 worker 默认停用。Vercel 部署需配置外部定时器每分钟 `POST /api/internal/auth-email-jobs/scheduled` 并携带 `AUTH_EMAIL_WORKER_TOKEN`，完成依赖预检后由授权管理员在“系统设置 > 任务调度”启用；生产实例已完成该配置和验收。
 - `.trae/documents`、`.trae/specs`、`.trae/plans` 为本地规划资料，默认被 git 忽略。
 - `.codex/agents` 是本地 agent 配置，不属于项目运行必需文件。
 - `.agents/skills` 包含 Stripe 相关 agent skill，仅用于开发辅助。

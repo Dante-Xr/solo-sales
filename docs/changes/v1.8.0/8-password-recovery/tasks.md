@@ -1,6 +1,6 @@
 ---
 issue: 8
-status: in_progress
+status: completed
 ---
 
 # #8 任务
@@ -12,8 +12,8 @@ status: in_progress
 - [x] 实施普通/管理员登录与重置 UI、国际化与路由保护。
 - [x] 实施 Vercel 受保护的 Scheduled Route Handler、数据库租约、`worker.view` / `worker.manage` 和后台任务调度页签。
 - [x] 应用认证恢复与 worker Prisma 迁移，并完成 Jest、TypeScript 和生产构建验证。
-- [ ] 在隔离环境完成独立数据库、真实 Redis/SMTP 的普通、管理员、代重置和 CLI 恢复验收。
-- [ ] 在 Vercel 生产环境确认外部定时器触发、启用 worker、验证普通用户与管理员 OTP 及故障恢复；完成质量门禁、更新发布证据并创建 v1.8.0 tag 和 GitHub Release。
+- [x] 在隔离环境完成独立数据库、真实 Redis/SMTP 的普通、管理员、代重置、双验证码邮箱变更和 CLI 恢复验收。
+- [x] 在 Vercel 生产环境确认外部定时器触发、启用 worker、验证普通用户与管理员 OTP 及故障恢复；完成质量门禁、更新发布证据并创建 v1.8.0 tag 和 GitHub Release。
 
 ## 收口验证记录（2026-12-10）
 
@@ -44,3 +44,20 @@ status: in_progress
 - 隔离执行发现普通与管理员重置写入的 Better Auth 内部 verification `identifier` 与令牌 ID 不一致，导致真实 Better Auth 将有效 OTP 判为无效。已修复两个服务，并增加回归测试：`src/server/services/__tests__/password-recovery-service.test.ts`、`src/server/services/__tests__/admin-password-recovery-service.test.ts`。
 - 在受限与提权的本机进程中，外部 SMTP 均在 TLS 握手前断开；本轮没有向测试邮箱发送邮件。隔离环境中的真实 SMTP 收件仍未验收，不能勾选完整隔离验收任务，也不能创建 `v1.8.0` tag / GitHub Release。
 - 修复后的质量门禁：Jest 117 套件通过、432 项通过、1 项跳过；类型检查和 Next.js 生产构建通过；lint 退出码 0，保留 3 条既有 warning；密钥审计和文档校验通过。
+
+## 真实 SMTP 重试记录（2026-12-11）
+
+- 在隔离 PostgreSQL 16 和真实 SMTP 465 下，普通用户与管理员恢复服务都生成并投递 OTP；通过本地加密任务载荷取得 OTP 后，两类确认服务均成功完成密码重置。该次测试没有连接生产数据库或 Redis。
+- 本机默认 DNS 对 `smtp.163.com` 返回 `ENOTFOUND`；隔离测试通过临时进程级 DNS 映射及正常 TLS 主机名验证完成。没有更改系统 DNS 或项目 SMTP 配置。用户于 2026-12-11 提供截图确认两类测试邮件分别在 09:51 到达普通顾客和管理员收件箱；验证码未写入文档。
+- 后续真实 SMTP 隔离验收通过委派重置的两步 OTP 投递及双验证码邮箱变更的批量投递；OTP 从本地加密任务载荷取得并成功消费。隔离 CLI 恢复成功，重复使用 token 被拒绝。新增四封邮件已由 SMTP 接受，具体收件箱可见性待确认。
+- 生产 `/api/health` 当前为 HTTP 200 `healthy`，数据库、Redis、认证邮件 worker 均为 `ok`。
+- 只读检查生产记录，`2026-12-11T01:51:05Z`、`01:52:06Z`、`01:53:04Z` 均出现 `SCHEDULED` 触发；`SKIPPED` 符合 worker 自身 5 分钟间隔门控，心跳正常、连续失败数为 0。
+- 以 v1.7.9 schema 为基线并登记四条历史迁移后，三条 v1.8 迁移全部应用成功，迁移状态为 up to date。全新空库仍缺少创建既有 `user` 表的初始迁移；此为空库引导限制，已验证的 v1.7.9 升级路径通过。
+- 普通/管理员重置、委派及双验证码邮箱变更邮件均由用户确认到达。支持的 v1.7.9 升级路径、生产定时触发、健康检查及最终质量门禁均有证据。
+
+## 最终发布记录（2026-12-11）
+
+- 两个测试邮箱确认收到全部验收邮件；OTP 未写入仓库。
+- Jest 117 套件通过、432 项通过、1 项跳过；TypeScript、Next.js 生产构建、密钥审计和文档校验通过。Lint 0 错误、3 条 warning。
+- 生产健康检查 `healthy`，外部调度每分钟产生 `SCHEDULED` 记录；v1.7.9 schema 基线到 v1.8.0 的迁移演练通过。
+- Git tag `v1.8.0` 和 GitHub Release 已创建。

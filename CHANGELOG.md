@@ -10,15 +10,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [1.8.0] - In Progress
+## [1.8.0] - 2026-12-11
 
 ### Added
 - 普通用户和管理员分域的邮箱 OTP 密码恢复、管理员激活、委派重置、CLI 恢复、邮箱变更确认和恢复审计。
 - AES-256-GCM 加密认证邮件队列、SMTP 接受后 OTP 起算、重试、15 分钟死信、运行历史和健康降级。
-- Netlify 每分钟 Scheduled Function、后台“任务调度”页签，以及 `worker.view` / `worker.manage` 权限和启用前依赖预检。
+- Vercel 受保护的 Scheduled Route Handler、外部每分钟定时器、后台“任务调度”页签，以及 `worker.view` / `worker.manage` 权限和启用前依赖预检。
 
-### Release Gate
-- v1.8.0 尚未创建 Git tag；真实 Netlify Scheduled Function、Redis、SMTP 和 OTP 端到端验收仍为发布门禁。
+### 验证
+- 普通用户、管理员、委派重置、双验证码邮箱变更及 CLI 恢复在隔离 PostgreSQL 下通过；真实 SMTP 投递和 OTP 确认通过，用户确认两类测试邮箱收齐邮件。
+- 生产外部调度记录、健康检查和 v1.7.9 升级迁移通过；空库初始化限制已单独记录。
+- Jest 117 个套件通过、432 项通过、1 项跳过；类型检查、生产构建、密钥审计和文档检查通过。Lint 0 错误、3 条 warning。
+- Git tag: `v1.8.0`；GitHub Release: v1.8.0。
 
 ## [1.7.8] - 2026-07-14
 

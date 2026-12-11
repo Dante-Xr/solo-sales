@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-20",
+  "generated_at": "2026-12-11",
   "versions": [
     {
       "version": "v1.7.0",
@@ -60,10 +60,8 @@
     {
       "version": "v1.8.0",
       "code_version": "1.8.0",
-      "git_tag": null,
-      "latest_git_tag": "v1.7.9",
-      "head": "27c56ff30ace95bc0ae27ed63d2557b52a9d08a4",
-      "release_status": "in_progress",
+      "git_tag": "v1.8.0",
+      "release_status": "released",
       "github_tracking_issue": 8,
       "evidence": [
         "docs/changes/v1.8.0/README.md",
