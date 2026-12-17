@@ -51,7 +51,8 @@ export function proxy(request: NextRequest) {
   if (pathname.includes("/admin")) {
     const isPublicPath = PUBLIC_PATHS.some((p) => pathname.includes(p))
     if (!isPublicPath) {
-      const sessionToken = request.cookies.get("better-auth.session_token")?.value
+      const sessionToken = request.cookies.get("__Secure-better-auth.session_token")?.value
+        || request.cookies.get("better-auth.session_token")?.value
       if (!sessionToken) {
         const localeMatch = pathname.match(/^\/(zh|en)/)
         const currentLocale = localeMatch ? localeMatch[1] : routing.defaultLocale
