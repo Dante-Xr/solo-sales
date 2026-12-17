@@ -36,7 +36,7 @@ export const RATE_LIMIT_CONFIGS = {
   },
   adminLogin: {
     windowMs: 5 * 60 * 1000,
-    maxRequests: 5,
+    maxRequests: 10,
   },
   payment: {
     windowMs: 5 * 60 * 1000,
@@ -91,9 +91,10 @@ function cleanExpiredTimestamps(timestamps: number[], windowMs: number): number[
  */
 async function checkRateLimitAsync(
   ip: string,
-  config: RateLimitConfig
+  config: RateLimitConfig,
+  apiType: keyof typeof RATE_LIMIT_CONFIGS
 ): Promise<{ allowed: boolean; remaining: number; resetTime: number }> {
-  const cacheKey = `${RATE_LIMIT_PREFIX}${ip}:${config.windowMs}`
+  const cacheKey = `${RATE_LIMIT_PREFIX}${apiType}:${ip}:${config.windowMs}`
   const now = Date.now()
 
   let timestamps: number[] = []
@@ -104,7 +105,7 @@ async function checkRateLimitAsync(
       timestamps = cached
     }
   } else {
-    timestamps = memoryStore.get(ip) || []
+    timestamps = memoryStore.get(cacheKey) || []
   }
 
   timestamps = cleanExpiredTimestamps(timestamps, config.windowMs)
@@ -126,9 +127,9 @@ async function checkRateLimitAsync(
 
   if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
     const ttl = Math.ceil(config.windowMs / 1000)
-    await cacheSet(cacheKey, JSON.stringify(timestamps), ttl)
+    await cacheSet(cacheKey, timestamps, ttl)
   } else {
-    memoryStore.set(ip, timestamps)
+    memoryStore.set(cacheKey, timestamps)
   }
 
   return {
@@ -141,8 +142,9 @@ async function checkRateLimitAsync(
 /**
  * 同步版本 - 仅使用内存存储（保持向后兼容）
  */
-function checkRateLimit(ip: string, config: RateLimitConfig): { allowed: boolean; remaining: number; resetTime: number } {
-  let timestamps = memoryStore.get(ip) || []
+function checkRateLimit(ip: string, config: RateLimitConfig, apiType: keyof typeof RATE_LIMIT_CONFIGS): { allowed: boolean; remaining: number; resetTime: number } {
+  const cacheKey = `${RATE_LIMIT_PREFIX}${apiType}:${ip}:${config.windowMs}`
+  let timestamps = memoryStore.get(cacheKey) || []
   timestamps = cleanExpiredTimestamps(timestamps, config.windowMs)
 
   const now = Date.now()
@@ -160,7 +162,7 @@ function checkRateLimit(ip: string, config: RateLimitConfig): { allowed: boolean
   }
 
   timestamps.push(now)
-  memoryStore.set(ip, timestamps)
+  memoryStore.set(cacheKey, timestamps)
 
   return {
     allowed: true,
@@ -191,7 +193,7 @@ export function createRateLimiter(apiType: keyof typeof RATE_LIMIT_CONFIGS) {
     request: Request
   ): { allowed: boolean; errorResponse?: Response; headers?: Headers } {
     const ip = getClientIP(request)
-    const result = checkRateLimit(ip, config)
+    const result = checkRateLimit(ip, config, apiType)
 
     const headers = new Headers()
     headers.set("X-RateLimit-Limit", String(config.maxRequests))
@@ -231,7 +233,7 @@ export function createRateLimiterAsync(apiType: keyof typeof RATE_LIMIT_CONFIGS)
     request: Request
   ): Promise<{ allowed: boolean; errorResponse?: Response; headers?: Headers }> {
     const ip = getClientIP(request)
-    const result = await checkRateLimitAsync(ip, config)
+    const result = await checkRateLimitAsync(ip, config, apiType)
 
     const headers = new Headers()
     headers.set("X-RateLimit-Limit", String(config.maxRequests))
@@ -286,7 +288,9 @@ export const searchRateLimiter = createRateLimiter("search")
  * @param ip - IP 地址
  */
 export function clearRateLimit(ip: string): void {
-  memoryStore.delete(ip)
+  for (const apiType of Object.keys(RATE_LIMIT_CONFIGS) as Array<keyof typeof RATE_LIMIT_CONFIGS>) {
+    memoryStore.delete(`${RATE_LIMIT_PREFIX}${apiType}:${ip}:${RATE_LIMIT_CONFIGS[apiType].windowMs}`)
+  }
 }
 
 /**
