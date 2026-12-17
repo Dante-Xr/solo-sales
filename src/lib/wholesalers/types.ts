@@ -62,7 +62,7 @@ export interface MappedProduct {
   /** 售价（已计算加价） */
   price: number
   /** 原价（零售指导价） */
-  originalPrice: number
+  originalPrice?: number
   /** 库存数量 */
   stock: number
   /** 商品图片列表（JSON 字符串） */

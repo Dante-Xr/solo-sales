@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     const action = searchParams.get("action")
 
     if (action === "check") {
-      await requireAdminPermission(request, "abandonedCarts.update")
+      await requireAdminPermission(request, "abandonedCarts.edit")
 
       const result = await checkAbandonedCarts()
       return successResponse({

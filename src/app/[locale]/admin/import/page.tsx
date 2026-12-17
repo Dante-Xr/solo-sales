@@ -1,24 +1,12 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：清理导入页未使用 hook，并用 ImportLog 类型约束导入日志列表。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 批发商品导入管理页面 (Phase 5 管理后台重构)
- * ============================================
- * 功能说明：
- *   - 展示导入历史记录
- *   - 显示导入状态和结果
- *   - 手动触发导入任务
- *   - 使用 Refine useList hook 获取导入日志
- *   - 使用 Refine useCustom hook 触发导入
- * ============================================
- * 2026-04-13: 集成 Refine useList/useCustom hook
- * 2026-04-13 23:35: 迁移到 Refine 数据获取方案
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：优化导入页头部按钮与历史记录卡片在移动端下的折行排布。
+ * 修改模型：Gemini
  */
 
 "use client"
 
+import { OfferPreview } from "./offer-preview"
 import { useState, useMemo } from "react"
 import { useList } from "@refinedev/core"
 import {
@@ -42,6 +30,9 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import { useTranslations, useLocale } from "next-intl"
+import { AdminTableState } from "@/components/admin/AdminTableState"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
+import { unwrapListData } from "@/lib/refine-data-provider"
 
 interface ImportLog {
   id: string
@@ -78,7 +69,7 @@ export default function ImportPage() {
   const [resultDialogOpen, setResultDialogOpen] = useState(false)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
 
-  const { query: { data: logsData, isLoading: loading, refetch } } = useList({
+  const { query: { data: logsData, isLoading: loading, isError, refetch } } = useList({
     resource: "import-logs",
     pagination: { currentPage: 1, pageSize: 100 },
     queryOptions: {
@@ -86,12 +77,10 @@ export default function ImportPage() {
     },
   })
 
-  const logs = useMemo<ImportLog[]>(() => {
-    const raw = logsData?.data as ImportLog[] | { list?: ImportLog[] } | undefined
-    // 兼容列表接口直接返回数组或分页对象两种结构，统一收敛为 ImportLog[]。
-    if (Array.isArray(raw)) return raw
-    return raw?.list || []
-  }, [logsData])
+  const logs = useMemo<ImportLog[]>(
+    () => unwrapListData<ImportLog>(logsData?.data),
+    [logsData]
+  )
 
   const handleImport = async () => {
     setImporting(true)
@@ -102,7 +91,7 @@ export default function ImportPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          wholesaler: "1866",
+          wholesaler: "1688",
           options: {
             pageSize: 50,
             skipDuplicates: true,
@@ -175,30 +164,29 @@ export default function ImportPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/50 p-6">
+    <>
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* 页面标题 */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Package className="w-8 h-8 text-primary" />
-            <h1 className="text-2xl font-bold">
-              {t('pageTitle')}
-            </h1>
-          </div>
-          <Button onClick={() => setImportDialogOpen(true)} disabled={importing}>
-            {importing ? (
-              <>
-                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                {t('importing')}
-              </>
-            ) : (
-              <>
-                <RefreshCw className="w-4 h-4 mr-2" />
-                {t('manualImport')}
-              </>
-            )}
-          </Button>
-        </div>
+        <AdminPageHeader
+          icon={Package}
+          title={t('pageTitle')}
+          actions={
+            <Button onClick={() => setImportDialogOpen(true)} disabled={importing}>
+              {importing ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  {t('importing')}
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  {t('manualImport')}
+                </>
+              )}
+            </Button>
+          }
+        />
+
+        <OfferPreview />
 
         {/* 提示信息 */}
         <Card className="border-info/30 bg-info/10">
@@ -233,35 +221,33 @@ export default function ImportPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('loading')}
-              </div>
-            ) : logs.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('noImportRecords')}
-              </div>
-            ) : (
+            <AdminTableState
+              loading={loading}
+              error={isError}
+              isEmpty={logs.length === 0}
+              emptyMessage={t('noImportRecords')}
+              onRetry={() => void refetch()}
+            >
               <div className="space-y-4">
                 {logs.map((log) => (
                   <div
                     key={log.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+                    className="flex flex-col gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 cursor-pointer sm:flex-row sm:items-center sm:justify-between"
                     onClick={() => setSelectedLog(log)}
                   >
-                    <div className="flex items-center gap-4">
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-2 mb-1">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="flex flex-col min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className="font-medium">{log.wholesaler}</span>
                           {getStatusBadge(log.status)}
                         </div>
-                        <div className="text-sm text-muted-foreground">
+                        <div className="text-sm text-muted-foreground break-all">
                           {t('triggeredBy')}: {log.triggeredBy} |{" "}
                           {formatDate(log.startedAt)}
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-6">
+                    <div className="flex items-center justify-between gap-6 sm:justify-end">
                       <div className="text-right">
                         <div className="text-sm">
                           <span className="font-medium text-success">
@@ -288,7 +274,7 @@ export default function ImportPage() {
                   </div>
                 ))}
               </div>
-            )}
+            </AdminTableState>
           </CardContent>
         </Card>
       </div>
@@ -308,7 +294,7 @@ export default function ImportPage() {
                 <span className="text-muted-foreground">
                   {t('wholesaler')}:
                 </span>
-                <span className="font-medium">1866</span>
+                <span className="font-medium">1688</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">
@@ -481,6 +467,6 @@ export default function ImportPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

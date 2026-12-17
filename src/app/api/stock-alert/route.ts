@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "inventory.update")
+    await requireAdminPermission(request, "inventory.edit")
     const input = parseStockAlertInput(await request.json())
     const result = await configureStockAlert(input)
 
@@ -45,7 +45,7 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "inventory.update")
+    await requireAdminPermission(request, "inventory.edit")
     const productId = request.nextUrl.searchParams.get("productId")
     const result = await removeStockAlert(productId ?? "")
 

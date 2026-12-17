@@ -1,5 +1,11 @@
+/**
+ * 修改时间：2026-12-17 09:03:00 +08:00
+ * 修改内容：优化移动端底部购物车角标字号、对比度与描边隔断，并添加 mounted 守卫消除持久化状态水合差异。
+ * 修改模型：Gemini
+ */
 "use client"
 
+import { useEffect, useState } from "react"
 import { Link, usePathname } from "@/i18n/navigation"
 import { Home, Search, ShoppingBag, User } from "lucide-react"
 import { useCartStore } from "@/stores/useCartStore"
@@ -34,8 +40,15 @@ export function BottomNav({ items = defaultItems, visible = true }: BottomNavPro
   const pathname = usePathname()
   const cartCount = useCartStore((s) => s.cartCount)
   const t = useTranslations()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   if (!visible) return null
+
+  const displayCartCount = mounted ? cartCount : 0
 
   return (
     <nav
@@ -58,12 +71,12 @@ export function BottomNav({ items = defaultItems, visible = true }: BottomNavPro
               }`}
               aria-current={isActive ? "page" : undefined}
             >
-              <span className="relative">
+              <span className="relative inline-flex items-center justify-center">
                 <Icon className="w-5 h-5" />
-                {/* 购物车角标 */}
-                {isCart && cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 bg-destructive text-destructive-foreground text-[9px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">
-                    {cartCount > 99 ? "99+" : cartCount}
+                {/* 购物车角标：高对比度红底白字 + 背景色描边，防止与图标线条粘连导致数字模糊 */}
+                {isCart && displayCartCount > 0 && (
+                  <span className="absolute -top-2 -right-3 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#b8132a] px-1 text-[11px] font-bold leading-none tabular-nums text-white ring-2 ring-background shadow-sm dark:bg-[#e11d48]">
+                    {displayCartCount > 99 ? "99+" : displayCartCount}
                   </span>
                 )}
               </span>

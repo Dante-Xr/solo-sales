@@ -43,7 +43,7 @@
     "mobile": "Mobile"
   },
   "nav": {
-    "shopName": "SoloSales Shop",
+    "shopName": "SoloSales",
     "searchPlaceholder": "Search products...",
     "searchHistory": "Search History",
     "allProducts": "All Products",
@@ -98,7 +98,19 @@
     "changePassword": "Change Password",
     "comingSoon": "Coming soon",
     "logoutConfirm": "Are you sure you want to logout?",
-    "logoutSuccess": "Logged out successfully"
+    "logoutSuccess": "Logged out successfully",
+    "help": "Help Center",
+    "savedSuccess": "Profile updated",
+    "saveFailed": "Failed to update profile, please try again",
+    "nameRequired": "Please enter your name",
+    "emailReadonlyHint": "Login email cannot be modified directly",
+    "securityHint": "To change your password, please sign out and use Forgot Password"
+  },
+  "notFound": {
+    "title": "Page Not Found",
+    "description": "Sorry, the page you visited does not exist or has been moved.",
+    "backToHome": "Back to Home",
+    "browseProducts": "Browse Products"
   },
   "orders": {
     "title": "My Orders",
@@ -200,7 +212,8 @@
     "size": "Size",
     "trustBadges": "Service Guarantee",
     "reviewsSection": "Customer Reviews",
-    "saleEndsIn": "Sale ends in"
+    "saleEndsIn": "Sale ends in",
+    "noReviewsYet": "No reviews yet"
   },
   "homeEnhance": {
     "heroEyebrow": "Handpicked products selling now",
@@ -265,6 +278,7 @@
     "cartItems": "Cart Items",
     "product": "Product",
     "totalItems": "Total Items",
+    "totalItemsCount": "{count} items",
     "recipientName": "Recipient Name",
     "enterRecipientName": "Enter recipient name",
     "phoneNumber": "Phone Number",
@@ -340,7 +354,8 @@
     "email": "Email",
     "phone": "Phone",
     "address": "Address",
-    "hours": "Business Hours"
+    "hours": "Business Hours",
+    "hoursDetail": "Mon - Fri: 9:00 - 18:00"
   },
   "admin": {
     "dashboard": "Dashboard",
@@ -417,6 +432,8 @@
     "profileLabel": "Profile",
     "roleManagement": "Role Management",
     "permissionManagement": "Permission Management",
+    "paymentProof": "Payment Proof Review",
+    "recoveryAudit": "Recovery Audit",
     "orderStatus": {
       "pending": "Pending",
       "paid": "Paid",
@@ -425,6 +442,12 @@
       "cancelled": "Cancelled"
     },
     "login": {
+      "errorDetails": "View error details and guidance",
+      "rateLimitDetail": "Too many sign-in requests triggered a temporary limit. Wait about {seconds} seconds before trying again and avoid repeated clicks. This does not indicate whether the password is correct.",
+      "rateLimitDetailUnknown": "Too many sign-in requests triggered a temporary limit. Please try again later and avoid repeated clicks. This does not indicate whether the password is correct.",
+      "credentialsDetail": "Check your administrator email and password, including capitalization and surrounding spaces. Use password recovery below if needed.",
+      "serviceDetail": "The authentication service could not complete this request. Try again later. If this continues, ask an administrator to check the service.",
+      "networkDetail": "The network request could not complete. Check your connection and try again.",
       "adminDashboard": "Admin Dashboard",
       "adminLogin": "Admin Login",
       "adminEmail": "Admin Email",
@@ -468,14 +491,51 @@
       "networkError": "Network error, please try again"
     },
     "chat": "Chat",
+    "chatPage": {
+      "pageTitle": "Customer Chat",
+      "searchPlaceholder": "Search customers or messages...",
+      "loading": "Loading...",
+      "noMessages": "No messages yet",
+      "selectConversation": "Select a conversation to view messages",
+      "support": "Support",
+      "messagePlaceholder": "Type a reply message..."
+    },
     "import": "Import",
     "importPage": {
+      "offer": {
+        "description": "Description",
+        "price": "Sale price (store base currency)",
+        "stock": "Sellable stock",
+        "images": "Product images (up to 5, 5 MB each)",
+        "save": "Save draft",
+        "saveFailed": "Could not save the draft. Check the details or contact an administrator.",
+        "saved": "Draft saved. Review and publish it in Products.",
+        "manageProducts": "Manage products",
+
+        "title": "1688 single product preview",
+        "hint": "Review one variant manually. Preview does not fetch a page, save or publish. Omit secrets and personal information.",
+        "source": "Offer ID or standard detail URL",
+        "name": "Product name",
+        "supplier": "Supplier",
+        "variant": "Single variant or variant ID",
+        "cost": "Unit cost",
+        "minimum": "Minimum order quantity",
+        "destination": "Destination",
+        "authorization": "Media permission reference",
+        "currency": "Cost currency",
+        "preview": "Preview",
+        "edit": "Edit",
+        "reset": "Clear",
+        "invalid": "Check the URL or numeric ID, positive cost (up to two decimal places), positive whole quantity and required fields.",
+        "denied": "Sign in as an administrator with import permission.",
+        "failed": "Preview failed. Please retry."
+      },
       "pageTitle": "Product Import",
-      "manualImport": "Start Import",
+      "manualImport": "Batch import from configured gateway",
       "importing": "Importing...",
       "importInstructions": "Import instructions",
-      "instruction1": "Products are imported from the configured wholesaler.",
-      "instruction2": "Duplicate SKUs are skipped by default.",
+      "instruction1": "Gateway batch import is independent of the single product preview.",
+      "instruction2": "Existing SKUs are skipped. New items are unpublished with zero sellable stock.",
       "instruction3": "Review the import history after the task completes.",
       "importHistory": "Import History",
       "loading": "Loading...",
@@ -637,7 +697,7 @@
     },
     "settings": "Settings",
     "userManagement": "User Management",
-    "shopName": "SoloSales Shop",
+    "shopName": "SoloSales",
     "adminPanel": "Admin Panel",
     "systemManagement": "System Management",
     "openMenu": "Open Menu",
@@ -701,7 +761,8 @@
       "categoryPie": {
         "title": "Category Distribution",
         "revenue": "Revenue",
-        "quantity": "Quantity"
+        "quantity": "Quantity",
+        "total": "Total"
       },
       "funnel": {
         "title": "Conversion Funnel",
@@ -710,7 +771,8 @@
         "addToCart": "Add to Cart",
         "checkout": "Checkout",
         "payment": "Payment",
-        "overallConversion": "Overall Conversion"
+        "overallConversion": "Overall Conversion",
+        "overallRate": "Overall Rate"
       },
       "userGrowth": {
         "title": "User Growth",
@@ -728,11 +790,13 @@
     "lastLogin": "Last Login",
     "createdAt": "Created At",
     "editUser": "Edit User",
+    "enterUsername": "Enter username",
     "enterEmail": "Enter email",
     "password": "Password",
     "enterNewPassword": "Enter new password",
     "enterPassword": "Enter password",
     "selectRole": "Select role",
+    "saved": "Saved!",
     "saveSettings": "Save Settings",
     "general": "General",
     "notifications": "Notifications",
@@ -759,8 +823,7 @@
     "apiKeyConfiguration": "API Key Configuration",
     "configureApiKeysForThirdPartyServices": "Configure API keys for third-party services",
     "apiKey": "API Key",
-    "enter1866ApiKey": "Enter 1866 API Key",
-    "usedForWholesaleProductImport": "Used for wholesale product import",
+    "usedForWholesaleProductImport": "Set the product import gateway URL and key in the server environment.",
     "enterOpenaiApiKey": "Enter OpenAI API Key",
     "usedForAiCustomerService": "Used for AI customer service",
     "enterStripeApiKey": "Enter Stripe API Key",
@@ -1065,7 +1128,7 @@
     "newsletterDesc": "Subscribe for the latest deals and product updates",
     "emailPlaceholder": "Enter your email",
     "subscribed": "Subscribed successfully!",
-    "copyright": "© 2026 SoloSales Shop. All rights reserved."
+    "copyright": "© 2026 SoloSales. All rights reserved."
   },
   "urgency": {
     "days": "D",

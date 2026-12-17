@@ -13,7 +13,7 @@ import { requireAdminPermission } from "@/server/services/admin-service"
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "currency.update")
+    await requireAdminPermission(request, "currency.edit")
 
     const apiKey = process.env.EXCHANGE_RATE_API_KEY
     if (!apiKey) {

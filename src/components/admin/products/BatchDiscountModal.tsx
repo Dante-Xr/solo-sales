@@ -1,4 +1,10 @@
 /**
+ * 修改时间：2026-12-16 15:30:00 +08:00
+ * 修改内容：本地化取消按钮文案，移除硬编码英文 Cancel。
+ * 修改模型：Gemini
+ */
+
+/**
  * ============================================
  * 批量折扣弹窗组件 (v1.2 Phase 1)
  * ============================================
@@ -71,6 +77,7 @@ export function BatchDiscountModal({
   onApply,
 }: BatchDiscountModalProps) {
   const t = useTranslations("admin.products.batchDiscount")
+  const commonT = useTranslations("common")
 
   // 折扣类型
   const [discountType, setDiscountType] = useState<DiscountType>("percentage")
@@ -305,7 +312,7 @@ export function BatchDiscountModal({
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose} disabled={isApplying}>
-              {isApplying ? t("applying") : "Cancel"}
+              {isApplying ? t("applying") : commonT("cancel")}
             </Button>
             <Button onClick={handleApply} disabled={isApplying || !discountValue}>
               {isApplying ? t("applying") : t("applyDiscount")}

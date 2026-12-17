@@ -1,23 +1,12 @@
 /**
- * 修改时间：2026-05-02 18:13:41 +08:00
- * 修改内容：修复全局搜索组件渲染期间写 ref 的 lint 错误，改为 effect 同步快捷键状态。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 全局搜索组件 (v1.2 Phase 3)
- * ============================================
- * 功能说明：
- *   - Command+K / Ctrl+K 唤起全局搜索面板
- *   - 支持搜索页面导航、商品、订单、客户
- *   - 搜索结果分组显示
- *   - 键盘上下导航 + 回车跳转
- *   - 使用 cmdk 库实现命令面板
- * ============================================
+ * 修改时间：2026-12-15 15:05:00 +08:00
+ * 修改内容：接入 RBAC 权限上下文过滤全局搜索结果，避免普通管理员搜出无权访问的系统页面。
+ * 修改模型：Gemini
  */
 
 "use client"
 
-import { useEffect, useCallback, useRef } from "react"
+import { useEffect, useCallback, useMemo, useRef } from "react"
 import { useRouter } from "@/i18n/navigation"
 import { useTranslations } from "next-intl"
 import { Command } from "cmdk"
@@ -29,21 +18,8 @@ import {
   FileText,
 } from "lucide-react"
 import { useAdminUIStore, type SearchResult } from "@/stores/useAdminUIStore"
-
-/** 静态页面搜索结果（始终可用） */
-const PAGE_RESULTS: SearchResult[] = [
-  { id: "page-dashboard", type: "page", title: "dashboard", subtitle: "/admin", href: "/admin" },
-  { id: "page-products", type: "page", title: "products.pageTitle", subtitle: "/admin/products", href: "/admin/products" },
-  { id: "page-orders", type: "page", title: "orders", subtitle: "/admin/orders", href: "/admin/orders" },
-  { id: "page-customers", type: "page", title: "customers.pageTitle", subtitle: "/admin/customers", href: "/admin/customers" },
-  { id: "page-knowledge", type: "page", title: "knowledge.pageTitle", subtitle: "/admin/knowledge", href: "/admin/knowledge" },
-  { id: "page-settings", type: "page", title: "settings", subtitle: "/admin/settings", href: "/admin/settings" },
-  { id: "page-import", type: "page", title: "import", subtitle: "/admin/import", href: "/admin/import" },
-  { id: "page-chat", type: "page", title: "chat", subtitle: "/admin/chat", href: "/admin/chat" },
-  { id: "page-users", type: "page", title: "userManagement", subtitle: "/admin/users", href: "/admin/users" },
-  { id: "page-roles", type: "page", title: "roleManagement", subtitle: "/admin/roles", href: "/admin/roles" },
-  { id: "page-permissions", type: "page", title: "permissionManagement", subtitle: "/admin/permissions", href: "/admin/permissions" },
-]
+import { useOptionalPermissions } from "@/hooks/usePermissions"
+import { ADMIN_ROUTES, filterAdminRoutes } from "@/components/admin/layout/admin-routes"
 
 /** 页面类型对应的图标 */
 function getResultIcon(type: SearchResult["type"]) {
@@ -62,8 +38,27 @@ function getResultIcon(type: SearchResult["type"]) {
 export function GlobalSearch() {
   const router = useRouter()
   const t = useTranslations("admin")
+  const permissionContext = useOptionalPermissions()
   const inputRef = useRef<HTMLInputElement>(null)
   const searchOpenRef = useRef(false)
+
+  const accessiblePageResults = useMemo<SearchResult[]>(() => {
+    const routes = permissionContext
+      ? filterAdminRoutes(ADMIN_ROUTES, {
+          permissions: permissionContext.permissions,
+          roleName: permissionContext.admin?.role?.name ?? null,
+          isLoaded: !permissionContext.isLoading,
+        })
+      : ADMIN_ROUTES
+
+    return routes.map((route) => ({
+      id: `page-${route.tabId}`,
+      type: "page",
+      title: route.label,
+      subtitle: route.href,
+      href: route.href,
+    }))
+  }, [permissionContext])
 
   const {
     searchOpen,
@@ -90,8 +85,8 @@ export function GlobalSearch() {
       const q = query.toLowerCase()
       const results: SearchResult[] = []
 
-      // 搜索页面
-      const matchedPages = PAGE_RESULTS.filter(
+      // 搜索当前账号有权访问的页面
+      const matchedPages = accessiblePageResults.filter(
         (p) =>
           t(p.title).toLowerCase().includes(q) ||
           p.subtitle?.toLowerCase().includes(q)
@@ -107,7 +102,7 @@ export function GlobalSearch() {
 
       setSearchResults(results)
     },
-    [t, setSearchResults]
+    [accessiblePageResults, t, setSearchResults]
   )
 
   useEffect(() => {

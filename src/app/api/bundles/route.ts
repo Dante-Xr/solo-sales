@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "bundles.update")
+    await requireAdminPermission(request, "bundles.edit")
 
     const body = await request.json()
 

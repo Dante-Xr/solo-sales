@@ -66,13 +66,13 @@ export function CountdownTimer({ targetDate, label }: CountdownTimerProps) {
   ]
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {label && <span className="text-sm font-medium text-muted-foreground">{label}</span>}
       <div className="flex items-center gap-1">
         {blocks.map((block, i) => (
           <div key={block.unit} className="flex items-center gap-1">
             <div className="flex flex-col items-center">
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-md bg-foreground text-background text-base font-bold tabular-nums">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-md bg-foreground text-background dark:bg-secondary dark:text-foreground dark:border dark:border-border text-base font-bold tabular-nums">
                 {block.value}
               </span>
               <span className="text-[10px] text-muted-foreground mt-0.5">{block.unit}</span>

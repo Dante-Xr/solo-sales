@@ -131,7 +131,7 @@ export function SearchBoxClient({ onSearch, compact = false }: SearchBoxClientPr
             <button
               onClick={() => setQuery("")}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Clear search"
+              aria-label={t("clear")}
             >
               <X className="w-4 h-4" />
             </button>

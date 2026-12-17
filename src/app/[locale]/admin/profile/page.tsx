@@ -131,41 +131,36 @@ export default function AdminProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-muted/50 p-6">
-        <div className="max-w-2xl mx-auto">
-          <Card>
-            <CardContent className="flex items-center justify-center py-12">
-              <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">{t('loading')}</span>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="max-w-2xl mx-auto">
+        <Card>
+          <CardContent className="flex items-center justify-center py-12">
+            <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+            <span className="ml-2 text-muted-foreground">{t('loading')}</span>
+          </CardContent>
+        </Card>
       </div>
     )
   }
 
   if (queryError && !profile) {
     return (
-      <div className="min-h-screen bg-muted/50 p-6">
-        <div className="max-w-2xl mx-auto">
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center py-12">
-              <AlertCircle className="w-12 h-12 text-destructive mb-4" />
-              <p className="text-destructive">{t('failedToLoadProfile')}</p>
-              <Button variant="outline" className="mt-4" onClick={() => refetch()}>
-                <RefreshCw className="w-4 h-4 mr-2" />
-                {t('retry')}
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="max-w-2xl mx-auto">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <AlertCircle className="w-12 h-12 text-destructive mb-4" />
+            <p className="text-destructive">{t('failedToLoadProfile')}</p>
+            <Button variant="outline" className="mt-4" onClick={() => refetch()}>
+              <RefreshCw className="w-4 h-4 mr-2" />
+              {t('retry')}
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-muted/50 p-6">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <User className="w-8 h-8 text-primary" />
           <h1 className="text-2xl font-bold">{t('profile')}</h1>
@@ -244,6 +239,5 @@ export default function AdminProfilePage() {
           </CardContent>
         </Card>
       </div>
-    </div>
   )
 }

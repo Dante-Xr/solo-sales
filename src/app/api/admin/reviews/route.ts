@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await requireAdminPermission(request, "reviews.update")
+    const admin = await requireAdminPermission(request, "reviews.edit")
 
     const body = await request.json()
     const { action, reviewIds, reviewId, content } = body
@@ -189,7 +189,7 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "reviews.update")
+    await requireAdminPermission(request, "reviews.edit")
 
     const body = await request.json()
     const { reviewId, action } = body

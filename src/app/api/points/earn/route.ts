@@ -13,7 +13,7 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "points.update")
+    await requireAdminPermission(request, "points.edit")
 
     const input = parseEarnPointsInput(await request.json())
     const result = await earnPoints(input)

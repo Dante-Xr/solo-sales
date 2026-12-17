@@ -24,6 +24,28 @@ export const categoryWithCountInclude = {
   },
 } satisfies Prisma.CategoryInclude
 
+// 公开接口显式选择展示字段，避免后续新增的采购字段随整行返回。
+const publicProductSelect = {
+  id: true, name: true, description: true, images: true, price: true,
+  stock: true, categoryId: true, category: productListInclude.category,
+} satisfies Prisma.ProductSelect
+
+export function findPublishedProduct(db: ProductDbClient, id: string) {
+  return db.product.findUnique({ where: { id, isPublished: true }, select: publicProductSelect })
+}
+
+export function findPublishedProducts(
+  db: ProductDbClient,
+  args: { where: Prisma.ProductWhereInput; skip: number; take: number }
+) {
+  return db.product.findMany({
+    ...args,
+    where: { ...args.where, isPublished: true },
+    select: publicProductSelect,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  })
+}
+
 export function findProducts(
   db: ProductDbClient,
   args: {

@@ -17,9 +17,10 @@ interface ProductsPageProps {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("products")
   return {
-    title: "All Products - SoloSales",
-    description: "Browse all products in our store",
+    title: `${t("title")} - SoloSales`,
+    description: t("description"),
   }
 }
 

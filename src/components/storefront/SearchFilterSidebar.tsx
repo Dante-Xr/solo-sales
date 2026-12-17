@@ -14,7 +14,6 @@
 "use client"
 
 import type React from "react"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Check, Star, RotateCcw } from "lucide-react"
 import { useTranslations } from "next-intl"

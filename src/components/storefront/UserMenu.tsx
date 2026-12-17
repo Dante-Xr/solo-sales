@@ -1,7 +1,7 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：清理用户菜单未使用的语言切换导入与 locale 变量，推进 M5 lint warnings 收敛。
- * 修改模型：gpt-5.5
+ * 修改时间：2026-12-16 17:28:00 +08:00
+ * 修改内容：修复头像圆被 size="icon" 挤压变形的问题，补充 Esc 键关闭与无障碍属性。
+ * 修改模型：Gemini
  *
  * ============================================
  * 用户菜单组件 (Phase 4 国际化升级)
@@ -18,7 +18,7 @@
 
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useSession, signOut } from "@/lib/auth-client"
 import { useRouter } from "@/i18n/navigation"
 import { User, ChevronDown, UserCircle, Package, Settings, LogOut, Sun, Moon, Monitor, Smartphone } from "lucide-react"
@@ -37,6 +37,17 @@ export function UserMenu() {
   const [isOpen, setIsOpen] = useState(false)
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [authMode, setAuthMode] = useState<"login" | "register">('login')
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [isOpen])
 
   const isAdmin = session?.user?.role === 'admin'
 
@@ -78,24 +89,26 @@ export function UserMenu() {
 
   return (
     <div className="relative">
-      {/* 用户头像/登录按钮 */}
+      {/* 用户头像/登录按钮（自适应宽度，避免挤压头像圆形） */}
       <Button
+        type="button"
         variant="ghost"
-        size="icon"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative"
+        className="relative h-9 w-auto rounded-full px-1.5 gap-1"
+        aria-label={session?.user ? userName : t("auth.login")}
+        aria-expanded={isOpen}
       >
         {session?.user ? (
           // 已登录：显示用户头像首字母
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-gradient-from to-brand-gradient-to flex items-center justify-center text-brand-foreground font-medium text-sm">
+          <div className="w-8 h-8 shrink-0 rounded-full bg-gradient-to-br from-brand-gradient-from to-brand-gradient-to flex items-center justify-center text-brand-foreground font-medium text-sm">
             {userName.charAt(0).toUpperCase()}
           </div>
         ) : (
           // 未登录：显示用户图标
-          <User className="w-6 h-6 text-foreground" />
+          <User className="w-5 h-5 shrink-0 text-foreground" />
         )}
         {/* 下拉箭头 */}
-        <ChevronDown className={`w-4 h-4 ml-1 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </Button>
 
       {/* 下拉菜单 */}

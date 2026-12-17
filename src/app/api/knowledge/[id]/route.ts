@@ -96,7 +96,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await requireAdminPermission(request, "knowledge.update")
+    const admin = await requireAdminPermission(request, "knowledge.edit")
     // 解析路由参数
     const { id } = ParamsSchema.parse(await params)
 

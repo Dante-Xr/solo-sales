@@ -43,7 +43,7 @@
     "mobile": "手机端"
   },
   "nav": {
-    "shopName": "SoloSales Shop",
+    "shopName": "SoloSales",
     "searchPlaceholder": "搜索商品...",
     "searchHistory": "搜索历史",
     "allProducts": "全部商品",
@@ -98,7 +98,19 @@
     "changePassword": "修改密码",
     "comingSoon": "功能开发中",
     "logoutConfirm": "确定要退出登录吗？",
-    "logoutSuccess": "已退出登录"
+    "logoutSuccess": "已退出登录",
+    "help": "帮助中心",
+    "savedSuccess": "个人资料已更新",
+    "saveFailed": "保存失败，请重试",
+    "nameRequired": "请输入用户名",
+    "emailReadonlyHint": "登录邮箱暂不支持直接修改",
+    "securityHint": "如需修改密码，请退出后在登录弹窗使用忘记密码功能"
+  },
+  "notFound": {
+    "title": "页面未找到",
+    "description": "抱歉，您访问的页面不存在或已被移动。",
+    "backToHome": "返回首页",
+    "browseProducts": "浏览全部商品"
   },
   "orders": {
     "title": "我的订单",
@@ -200,7 +212,8 @@
     "size": "尺寸",
     "trustBadges": "服务保障",
     "reviewsSection": "用户评价",
-    "saleEndsIn": "优惠倒计时"
+    "saleEndsIn": "优惠倒计时",
+    "noReviewsYet": "暂无评价"
   },
   "homeEnhance": {
     "heroEyebrow": "精选商品正在热销",
@@ -265,6 +278,7 @@
     "cartItems": "购物车商品",
     "product": "商品",
     "totalItems": "商品总数",
+    "totalItemsCount": "共 {count} 件商品",
     "recipientName": "收货人姓名",
     "enterRecipientName": "输入收货人姓名",
     "phoneNumber": "电话号码",
@@ -340,7 +354,8 @@
     "email": "电子邮件",
     "phone": "电话",
     "address": "地址",
-    "hours": "工作时间"
+    "hours": "工作时间",
+    "hoursDetail": "周一至周五：9:00 - 18:00"
   },
   "admin": {
     "dashboard": "数据概览",
@@ -417,6 +432,8 @@
     "profileLabel": "个人资料",
     "roleManagement": "角色管理",
     "permissionManagement": "权限管理",
+    "paymentProof": "支付凭证审核",
+    "recoveryAudit": "账号恢复审计",
     "orderStatus": {
       "pending": "待处理",
       "paid": "已支付",
@@ -425,6 +442,12 @@
       "cancelled": "已取消"
     },
     "login": {
+      "errorDetails": "查看错误原因与处理建议",
+      "rateLimitDetail": "短时间内登录请求过多，已触发临时限流。请等待约 {seconds} 秒后再试，等待期间请勿连续点击登录。该提示不代表密码正确或错误。",
+      "rateLimitDetailUnknown": "短时间内登录请求过多，已触发临时限流。请稍后再试，避免连续点击登录。该提示不代表密码正确或错误。",
+      "credentialsDetail": "请核对管理员邮箱和密码，注意大小写及首尾空格。如忘记密码，请使用下方的找回入口。",
+      "serviceDetail": "认证服务未能完成本次请求。请稍后重试，若持续出现，请联系管理员检查服务状态。",
+      "networkDetail": "未能正常完成网络请求。请检查网络连接后重试。",
       "adminDashboard": "后台管理系统",
       "adminLogin": "管理员登录",
       "adminEmail": "管理员邮箱",
@@ -468,14 +491,51 @@
       "networkError": "网络错误，请稍后重试"
     },
     "chat": "客服",
+    "chatPage": {
+      "pageTitle": "客服消息",
+      "searchPlaceholder": "搜索客户或消息...",
+      "loading": "加载中...",
+      "noMessages": "暂无消息",
+      "selectConversation": "选择一个会话查看消息",
+      "support": "客服",
+      "messagePlaceholder": "输入回复消息..."
+    },
     "import": "导入",
     "importPage": {
+      "offer": {
+        "description": "商品描述",
+        "price": "销售价格（网站基础币种）",
+        "stock": "可售库存",
+        "images": "上传商品图片（最多 5 张，每张不超过 5 MB）",
+        "save": "保存为草稿",
+        "saveFailed": "保存失败，请检查资料或联系管理员",
+        "saved": "草稿已保存，可在商品管理审核上架。",
+        "manageProducts": "前往商品管理",
+
+        "title": "1688 单品预览",
+        "hint": "仅手动核对一件单规格商品。预览不会抓取网页、保存或上架。请勿填写密钥或个人信息。",
+        "source": "商品 ID 或标准详情链接",
+        "name": "商品名称",
+        "supplier": "供应商",
+        "variant": "单一规格或规格编号",
+        "cost": "采购单价",
+        "minimum": "起订量",
+        "destination": "配送地区",
+        "authorization": "素材授权依据（简述）",
+        "currency": "采购币种",
+        "preview": "预览",
+        "edit": "继续编辑",
+        "reset": "清空",
+        "invalid": "请检查详情链接或数字 ID、正数单价（最多两位小数）和正整数起订量，并补全资料。",
+        "denied": "请使用有导入权限的管理员账号。",
+        "failed": "预览失败，请重试。"
+      },
       "pageTitle": "商品导入",
-      "manualImport": "开始导入",
+      "manualImport": "从已配置网关批量导入",
       "importing": "导入中...",
       "importInstructions": "导入说明",
-      "instruction1": "商品将从已配置的批发商导入。",
-      "instruction2": "默认跳过 SKU 重复的商品。",
+      "instruction1": "网关批量导入与上方单品预览相互独立。",
+      "instruction2": "跳过已有 SKU。新商品保存为未上架草稿，可售库存为零。",
       "instruction3": "任务完成后可在导入历史中查看结果。",
       "importHistory": "导入历史",
       "loading": "加载中...",
@@ -637,7 +697,7 @@
     },
     "settings": "设置",
     "userManagement": "用户管理",
-    "shopName": "SoloSales Shop",
+    "shopName": "SoloSales",
     "adminPanel": "管理面板",
     "systemManagement": "系统管理",
     "openMenu": "打开菜单",
@@ -701,7 +761,8 @@
       "categoryPie": {
         "title": "分类销售占比",
         "revenue": "销售额",
-        "quantity": "销量"
+        "quantity": "销量",
+        "total": "总计"
       },
       "funnel": {
         "title": "转化漏斗",
@@ -710,7 +771,8 @@
         "addToCart": "加购",
         "checkout": "结账",
         "payment": "支付",
-        "overallConversion": "总转化率"
+        "overallConversion": "总转化率",
+        "overallRate": "总转化率"
       },
       "userGrowth": {
         "title": "用户增长趋势",
@@ -728,11 +790,13 @@
     "lastLogin": "最后登录",
     "createdAt": "创建时间",
     "editUser": "编辑用户",
+    "enterUsername": "输入用户名",
     "enterEmail": "输入邮箱",
     "password": "密码",
     "enterNewPassword": "输入新密码",
     "enterPassword": "输入密码",
     "selectRole": "选择角色",
+    "saved": "已保存!",
     "saveSettings": "保存设置",
     "general": "常规",
     "notifications": "通知",
@@ -759,8 +823,7 @@
     "apiKeyConfiguration": "API密钥配置",
     "configureApiKeysForThirdPartyServices": "配置第三方API密钥",
     "apiKey": "API密钥",
-    "enter1866ApiKey": "输入1866 API密钥",
-    "usedForWholesaleProductImport": "用于批发商品导入",
+    "usedForWholesaleProductImport": "商品导入网关地址和密钥由服务端环境变量配置。",
     "enterOpenaiApiKey": "输入OpenAI API密钥",
     "usedForAiCustomerService": "用于AI客服",
     "enterStripeApiKey": "输入Stripe API密钥",
@@ -1065,7 +1128,7 @@
     "newsletterDesc": "订阅获取最新优惠和商品信息",
     "emailPlaceholder": "输入邮箱地址",
     "subscribed": "订阅成功！",
-    "copyright": "© 2026 SoloSales Shop. 保留所有权利。"
+    "copyright": "© 2026 SoloSales. 保留所有权利。"
   },
   "urgency": {
     "days": "天",

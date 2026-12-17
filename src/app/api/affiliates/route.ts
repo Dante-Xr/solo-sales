@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "affiliates.update")
+    await requireAdminPermission(request, "affiliates.edit")
 
     const body = await request.json()
     const { userId, commissionRate, payoutMethod, payoutInfo } = body

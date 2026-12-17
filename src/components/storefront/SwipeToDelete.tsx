@@ -1,3 +1,8 @@
+/**
+ * 修改时间：2026-12-16 16:48:00 +08:00
+ * 修改内容：修复底层删除区 z-index 层级常驻露出与红底对比度问题，前景卡片补充不透明背景。
+ * 修改模型：Gemini
+ */
 "use client"
 
 import { useRef, useState, useCallback } from "react"
@@ -56,11 +61,15 @@ export function SwipeToDelete({
 
   return (
     <div className="relative overflow-hidden">
+      {/* 底层删除区域：仅在左滑位移产生时显现，避免亚像素圆角常驻露边 */}
       <div
-        className="absolute right-0 top-0 bottom-0 z-10 flex items-center justify-center bg-destructive text-destructive-foreground font-medium text-xs"
+        className={`absolute right-0 top-0 bottom-0 z-0 flex items-center justify-center bg-destructive text-destructive-foreground font-medium text-xs transition-opacity ${
+          isOpen || offsetX < 0 ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
         style={{ width: deleteWidth }}
       >
         <button
+          type="button"
           onClick={handleDelete}
           onTouchEnd={(e) => {
             e.stopPropagation()
@@ -82,7 +91,7 @@ export function SwipeToDelete({
       )}
 
       <div
-        className={`relative transition-transform ${isOpen ? "pointer-events-none" : ""}`}
+        className={`relative z-10 bg-card transition-transform ${isOpen ? "pointer-events-none" : ""}`}
         style={{
           transform: `translateX(${offsetX}px)`,
           transition: offsetX === 0 || offsetX === -deleteWidth ? "transform 0.2s ease" : "none",

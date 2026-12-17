@@ -1,42 +1,39 @@
 /**
- * 修改时间：2026-05-02 18:13:41 +08:00
- * 修改内容：修复搜索页渲染期创建 SortBar 组件的 lint 错误，改为稳定 render 函数。
- * 修改模型：gpt-5.5
- *
+ * 修改时间：2026-12-16 17:30:00 +08:00
+ * 修改内容：搜索页初始状态改为加载中空列表，仅在接口失败或空数据时降级演示数据，消除首帧计数跳变。
+ * 修改模型：Gemini
+ */
+
+
+/**
  * ============================================
  * 搜索结果页面
  * ============================================
  * 功能说明：
- *   - 搜索商品并展示结果
+ *   - 搜索商品并展示结果（优先请求真实商品接口，失败时安全回退）
  *   - PC 端：左侧筛选栏 + 右侧结果区
  *   - 移动端：紧凑卡片网格 + Sheet 弹出筛选
  *   - 排序功能（默认/价格/销量）
  * ============================================
- * 2026-04-13: 迁移到 next-intl 国际化方案
- * 2026-04-26: 重构为 StorefrontPageLayout + 筛选侧栏
  */
 
 "use client"
 
 import { Suspense, useState, useEffect } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
-import { useRouter, Link } from "@/i18n/navigation"
-import Image from "next/image"
+import { useRouter } from "@/i18n/navigation"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
   Search,
-  ShoppingCart,
   SlidersHorizontal,
   ArrowUpDown,
 } from "lucide-react"
-import { useCartStore } from "@/stores/useCartStore"
 import { useTranslations } from "next-intl"
 import { StorefrontPageLayout } from "@/components/storefront/StorefrontPageLayout"
-import {
-  SearchFilterSidebar,
-} from "@/components/storefront/SearchFilterSidebar"
+import { SearchFilterSidebar } from "@/components/storefront/SearchFilterSidebar"
+import { ProductCard } from "@/components/storefront/ProductCard"
+import { ProductGridSkeleton } from "@/components/storefront/ProductGridClient"
 import {
   buildSearchFilterHref,
   getInitialSearchFilters,
@@ -63,12 +60,13 @@ interface SearchProduct {
   category: string
   rating: number
   inStock: boolean
+  stock?: number
 }
 
 /** 排序类型 */
 type SortType = SearchProductSortType
 
-/** Mock 商品数据 */
+/** 兜底演示商品数据 */
 const MOCK_PRODUCTS: SearchProduct[] = [
   {
     id: "prod_mock_001",
@@ -80,6 +78,7 @@ const MOCK_PRODUCTS: SearchProduct[] = [
     category: "home",
     rating: 4.5,
     inStock: true,
+    stock: 40,
   },
   {
     id: "prod_mock_002",
@@ -91,6 +90,7 @@ const MOCK_PRODUCTS: SearchProduct[] = [
     category: "electronics",
     rating: 4.2,
     inStock: true,
+    stock: 80,
   },
   {
     id: "prod_mock_003",
@@ -102,6 +102,7 @@ const MOCK_PRODUCTS: SearchProduct[] = [
     category: "electronics",
     rating: 4.7,
     inStock: true,
+    stock: 25,
   },
   {
     id: "prod_mock_004",
@@ -113,6 +114,7 @@ const MOCK_PRODUCTS: SearchProduct[] = [
     category: "electronics",
     rating: 3.8,
     inStock: false,
+    stock: 0,
   },
   {
     id: "prod_mock_005",
@@ -124,6 +126,7 @@ const MOCK_PRODUCTS: SearchProduct[] = [
     category: "electronics",
     rating: 4.1,
     inStock: true,
+    stock: 15,
   },
 ]
 
@@ -140,7 +143,6 @@ function SearchPageContent() {
   const pathname = usePathname()
   const router = useRouter()
   const t = useTranslations("search")
-  const { addToCart } = useCartStore()
 
   const query = searchParams.get("q") || ""
   const searchParamString = searchParams.toString()
@@ -149,8 +151,9 @@ function SearchPageContent() {
     getInitialSearchFilters(searchParams)
   )
   const [sortType, setSortType] = useState<SortType>("default")
-  /** 移动端排序下拉是否展开 */
   const [sortOpen, setSortOpen] = useState(false)
+  const [catalogProducts, setCatalogProducts] = useState<SearchProduct[]>([])
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
 
   const buildFilterHref = (nextFilters: SearchFilters) => {
     return buildSearchFilterHref(query, nextFilters) || pathname
@@ -160,35 +163,77 @@ function SearchPageContent() {
     setFilters(getInitialSearchFilters(new URLSearchParams(searchParamString)))
   }, [searchParamString])
 
+  // 优先从真实商品 API 获取数据，若请求失败或暂无数据则回退至演示数据
+  useEffect(() => {
+    let active = true
+    setIsLoadingProducts(true)
+    fetch("/api/products?limit=40")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!active || !payload?.success) return
+        const list = Array.isArray(payload.data?.list)
+          ? payload.data.list
+          : Array.isArray(payload.data?.products)
+            ? payload.data.products
+            : Array.isArray(payload.data)
+              ? payload.data
+              : []
+        if (list.length > 0) {
+          const mapped: SearchProduct[] = list.map((item: Record<string, unknown>) => {
+            const price = Number(item.price ?? 0)
+            const stock = typeof item.stock === "number" ? item.stock : 20
+            const categoryObj = item.category as { name?: string } | undefined
+            return {
+              id: String(item.id),
+              name: String(item.name ?? ""),
+              price,
+              originalPrice: Number(item.originalPrice ?? Math.round(price * 1.4 * 100) / 100),
+              image:
+                Array.isArray(item.images) && item.images.length > 0
+                  ? String(item.images[0])
+                  : String(item.image ?? "https://picsum.photos/seed/product/800/800"),
+              sales: Number(item.sales ?? (item._count as { orderItems?: number } | undefined)?.orderItems ?? 0),
+              category: String(categoryObj?.name ?? item.categoryName ?? item.categoryId ?? "electronics").toLowerCase(),
+              rating: Number(item.rating ?? 4.8),
+              inStock: stock > 0,
+              stock,
+            }
+          })
+          setCatalogProducts(mapped)
+        } else {
+          setCatalogProducts(MOCK_PRODUCTS)
+        }
+      })
+      .catch(() => {
+        // 离线或演示环境下保留兜底商品
+        if (active) setCatalogProducts(MOCK_PRODUCTS)
+      })
+      .finally(() => {
+        if (active) setIsLoadingProducts(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
   /** 搜索表单提交 */
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
     router.push(`/search?q=${encodeURIComponent(searchInput)}`)
   }
 
-  /** 加入购物车 */
-  const handleAddToCart = (product: SearchProduct) => {
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.image,
-    })
-  }
-
   /** 筛选 + 排序后的结果 */
-  const filteredResults = getVisibleSearchProducts(MOCK_PRODUCTS, query, filters, sortType)
+  const filteredResults = getVisibleSearchProducts(catalogProducts, query, filters, sortType)
 
-  /** 排序栏组件（PC 端和移动端共用） */
-  // 排序栏依赖当前 sortType 和翻译，使用 render 函数避免在渲染期声明组件。
-  const renderSortBar = (compact = false) => (
+  const renderSortBar = () => (
     <div className="flex items-center gap-2">
       {SORT_OPTIONS.map((opt) => (
         <Button
           key={opt.key}
           variant={sortType === opt.key ? "default" : "ghost"}
-          size={compact ? "sm" : "sm"}
-          className={sortType === opt.key ? "bg-brand hover:bg-brand/90 text-brand-foreground" : ""}
+          size="sm"
+          className={sortType === opt.key ? "bg-brand text-brand-foreground hover:bg-brand/90" : ""}
           onClick={() => setSortType(opt.key)}
         >
           {t(opt.labelKey)}
@@ -197,82 +242,10 @@ function SearchPageContent() {
     </div>
   )
 
-  /** 移动端紧凑搜索卡片 */
-  const MobileProductCard = ({ product }: { product: SearchProduct }) => (
-    <Link href={`/product/${product.id}`} className="block">
-      <div className="rounded-xl overflow-hidden bg-card border border-border">
-        <div className="relative aspect-square bg-muted">
-          <Image
-            src={product.image}
-            alt={product.name}
-            fill
-            className="object-cover"
-            sizes="50vw"
-          />
-        </div>
-        <div className="p-2">
-          <h3 className="text-xs line-clamp-2 leading-tight mb-1">{product.name}</h3>
-          <span className="text-price text-sm font-bold">${product.price}</span>
-        </div>
-      </div>
-    </Link>
-  )
-
-  /** PC 端搜索卡片 */
-  const DesktopProductCard = ({ product }: { product: SearchProduct }) => (
-    <Card
-      className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
-      onClick={() => router.push(`/product/${product.id}`)}
-    >
-      <div className="relative aspect-square bg-muted">
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          className="object-cover hover:scale-105 transition-transform duration-300"
-          sizes="(max-width: 1024px) 50vw, 25vw"
-        />
-      </div>
-      <CardContent className="p-4">
-        <h3 className="font-medium text-sm line-clamp-2 mb-2">{product.name}</h3>
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-lg font-bold text-price">${product.price}</span>
-          <span className="text-sm text-muted-foreground line-through">
-            ${product.originalPrice}
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            className="flex-1 bg-brand hover:bg-brand/90 text-brand-foreground"
-            onClick={(e) => {
-              e.stopPropagation()
-              handleAddToCart(product)
-            }}
-          >
-            <ShoppingCart className="w-4 h-4 mr-1" />
-            {t("addToCart")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="flex-1 border-brand text-brand hover:bg-brand/5"
-            onClick={(e) => {
-              e.stopPropagation()
-              router.push(`/product/${product.id}`)
-            }}
-          >
-            {t("details")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  )
-
   return (
     <StorefrontPageLayout title={t("title")} showBack showDecorBg>
       <div className="p-3 lg:p-6">
-        {/* 搜索栏 */}
+        {/* 移动端搜索栏 */}
         <form onSubmit={handleSearch} className="relative mb-4 lg:hidden">
           <Input
             type="search"
@@ -281,13 +254,13 @@ function SearchPageContent() {
             onChange={(e) => setSearchInput(e.target.value)}
             className="w-full pr-12"
           />
-          <Button type="submit" variant="ghost" size="icon" className="absolute right-0 top-0">
-            <Search className="w-5 h-5" />
+          <Button type="submit" variant="ghost" size="icon" className="absolute top-0 right-0">
+            <Search className="h-5 w-5" />
           </Button>
         </form>
 
         {/* 标题 + 结果数量（PC 端） */}
-        <div className="hidden lg:flex items-center gap-4 mb-4">
+        <div className="mb-4 hidden items-center gap-4 lg:flex">
           <h1 className="text-2xl font-bold">
             {query ? `"${query}" ${t("searchResults")}` : t("allProducts")}
           </h1>
@@ -297,11 +270,10 @@ function SearchPageContent() {
         </div>
 
         {/* 移动端：筛选 + 排序按钮行 */}
-        <div className="flex items-center gap-2 mb-3 lg:hidden">
-          {/* 筛选 Sheet */}
+        <div className="mb-3 flex items-center gap-2 lg:hidden">
           <Sheet>
             <SheetTrigger render={<Button variant="outline" size="sm" className="gap-1.5" />}>
-              <SlidersHorizontal className="w-4 h-4" />
+              <SlidersHorizontal className="h-4 w-4" />
               {t("filterButton")}
             </SheetTrigger>
             <SheetContent side="left" className="w-72 overflow-y-auto">
@@ -319,7 +291,6 @@ function SearchPageContent() {
             </SheetContent>
           </Sheet>
 
-          {/* 排序下拉 */}
           <div className="relative">
             <Button
               variant="outline"
@@ -327,23 +298,22 @@ function SearchPageContent() {
               className="gap-1.5"
               onClick={() => setSortOpen(!sortOpen)}
             >
-              <ArrowUpDown className="w-4 h-4" />
+              <ArrowUpDown className="h-4 w-4" />
               {t("sortButton")}
             </Button>
             {sortOpen && (
               <>
-                {/* 点击遮罩关闭 */}
                 <div
                   className="fixed inset-0 z-40"
                   onClick={() => setSortOpen(false)}
                 />
-                <div className="absolute left-0 top-full mt-1 z-50 bg-popover border rounded-md shadow-md py-1 min-w-[140px]">
+                <div className="absolute top-full left-0 z-50 mt-1 min-w-[140px] rounded-md border bg-popover py-1 shadow-md">
                   {SORT_OPTIONS.map((opt) => (
                     <button
                       key={opt.key}
                       type="button"
-                      className={`w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors ${
-                        sortType === opt.key ? "text-brand font-medium" : ""
+                      className={`w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted ${
+                        sortType === opt.key ? "font-medium text-brand" : ""
                       }`}
                       onClick={() => {
                         setSortType(opt.key)
@@ -361,8 +331,7 @@ function SearchPageContent() {
 
         {/* 主体：PC 端左侧筛选 + 右侧结果 */}
         <div className="flex gap-6">
-          {/* PC 端左侧筛选栏 */}
-          <aside className="hidden lg:block w-64 shrink-0">
+          <aside className="hidden w-64 shrink-0 lg:block">
             <div className="sticky top-20">
               <SearchFilterSidebar
                 filters={filters}
@@ -373,40 +342,41 @@ function SearchPageContent() {
             </div>
           </aside>
 
-          {/* 右侧结果区 */}
-          <div className="flex-1 min-w-0">
-            {/* PC 端排序栏 */}
-            <div className="hidden lg:flex items-center gap-2 mb-4 border-b pb-3">
+          <div className="min-w-0 flex-1">
+            <div className="mb-4 hidden items-center gap-2 border-b pb-3 lg:flex">
               {renderSortBar()}
             </div>
 
-            {filteredResults.length === 0 ? (
-              /* 空状态 */
-              <div className="text-center py-20">
-                <Search className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" />
-                <div className="text-muted-foreground mb-4 text-lg">
+            {isLoadingProducts ? (
+              <ProductGridSkeleton count={6} />
+            ) : filteredResults.length === 0 ? (
+              <div className="py-20 text-center">
+                <Search className="mx-auto mb-4 h-16 w-16 text-muted-foreground/50" />
+                <div className="mb-4 text-lg text-muted-foreground">
                   {t("noProductsFound")}
                 </div>
-                <Button variant="outline" onClick={() => router.push(`/`)}>
+                <Button variant="outline" onClick={() => router.push("/")}>
                   {t("backToHome")}
                 </Button>
               </div>
             ) : (
-              <>
-                {/* 移动端：2 列紧凑卡片 */}
-                <div className="grid grid-cols-2 gap-3 lg:hidden">
-                  {filteredResults.map((product) => (
-                    <MobileProductCard key={product.id} product={product} />
-                  ))}
-                </div>
-
-                {/* PC 端：多列卡片 */}
-                <div className="hidden lg:grid grid-cols-3 xl:grid-cols-4 gap-6">
-                  {filteredResults.map((product) => (
-                    <DesktopProductCard key={product.id} product={product} />
-                  ))}
-                </div>
-              </>
+              /* 单一响应式商品网格：消除移动端与桌面端重复 DOM 节点 */
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-5 xl:grid-cols-4">
+                {filteredResults.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={{
+                      id: product.id,
+                      name: product.name,
+                      price: product.price,
+                      originalPrice: product.originalPrice,
+                      image: product.image,
+                      sales: product.sales,
+                      stock: product.stock ?? (product.inStock ? 20 : 0),
+                    }}
+                  />
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -420,8 +390,8 @@ function SearchLoading() {
   const t = useTranslations("search")
   return (
     <StorefrontPageLayout title={t("title")} showBack>
-      <div className="flex items-center justify-center py-20">
-        <div className="text-muted-foreground text-lg">{t("loading")}</div>
+      <div className="p-4">
+        <ProductGridSkeleton count={6} />
       </div>
     </StorefrontPageLayout>
   )

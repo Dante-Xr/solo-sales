@@ -1,21 +1,16 @@
 /**
- * ============================================
- * 分类销售占比图表组件 (Phase 2 图表增强)
- * ============================================
- * 功能说明：
- *   - 饼图/环形图展示各分类销售占比
- *   - 支持切换销售额/销量视图
- *   - 使用 Recharts PieChart 实现
- *   - 响应式设计，支持暗色模式
- * ============================================
+ * 修改时间：2026-12-15 11:30:00 +08:00
+ * 修改内容：移除 Math.random 伪随机数据生成，未传入真实数据时改用确定性示例数据并显式展示示例数据徽章。
+ * 修改模型：Gemini
  */
 
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useMemo } from "react"
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { useTranslations, useLocale } from "next-intl"
 
 interface CategoryData {
@@ -33,40 +28,34 @@ interface CategoryPieChartProps {
 
 const PIE_COLORS = ["#3b82f6", "#8b5cf6", "#22c55e", "#f59e0b", "#f43f5e", "#06b6d4"]
 
-export function CategoryPieChart({ data: propData, loading: propLoading }: CategoryPieChartProps) {
+const SAMPLE_CATEGORIES_ZH: CategoryData[] = [
+  { name: "电子产品", revenue: 9420, quantity: 310 },
+  { name: "家居用品", revenue: 6850, quantity: 245 },
+  { name: "服饰配件", revenue: 5120, quantity: 198 },
+  { name: "美妆护肤", revenue: 4380, quantity: 162 },
+  { name: "运动户外", revenue: 3290, quantity: 118 },
+]
+
+const SAMPLE_CATEGORIES_EN: CategoryData[] = [
+  { name: "Electronics", revenue: 9420, quantity: 310 },
+  { name: "Home & Living", revenue: 6850, quantity: 245 },
+  { name: "Fashion", revenue: 5120, quantity: 198 },
+  { name: "Beauty", revenue: 4380, quantity: 162 },
+  { name: "Sports", revenue: 3290, quantity: 118 },
+]
+
+export function CategoryPieChart({ data: propData, loading: propLoading = false }: CategoryPieChartProps) {
   const t = useTranslations("admin.charts.categoryPie")
   const tAdmin = useTranslations("admin")
   const locale = useLocale()
+  const isZh = locale === "zh"
   const [viewMode, setViewMode] = useState<ViewMode>("revenue")
-  const [data, setData] = useState<CategoryData[]>(propData || [])
-  const [loading, setLoading] = useState(propLoading ?? true)
 
-  useEffect(() => {
-    if (propData && propData.length > 0) {
-      setData(propData)
-      setLoading(false)
-      return
-    }
-
-    const generateMockData = (): CategoryData[] => {
-      const categories = locale === "zh"
-        ? ["电子产品", "家居用品", "服饰配件", "美妆护肤", "运动户外", "食品饮料"]
-        : ["Electronics", "Home & Living", "Fashion", "Beauty", "Sports", "Food & Drink"]
-
-      return categories.map((name) => ({
-        name,
-        revenue: Math.floor(Math.random() * 10000) + 1000,
-        quantity: Math.floor(Math.random() * 500) + 50,
-      }))
-    }
-
-    setLoading(true)
-    const timer = setTimeout(() => {
-      setData(generateMockData())
-      setLoading(false)
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [locale])
+  const hasRealData = Boolean(propData && propData.length > 0)
+  const data = useMemo<CategoryData[]>(
+    () => (hasRealData ? propData! : isZh ? SAMPLE_CATEGORIES_ZH : SAMPLE_CATEGORIES_EN),
+    [hasRealData, propData, isZh]
+  )
 
   const chartData = data.map((item) => ({
     name: item.name,
@@ -83,8 +72,15 @@ export function CategoryPieChart({ data: propData, loading: propLoading }: Categ
   return (
     <Card>
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">{t("title")}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-lg">{t("title")}</CardTitle>
+            {!hasRealData && (
+              <Badge variant="outline" className="border-warning/50 text-xs text-warning">
+                {isZh ? "示例数据" : "Sample Data"}
+              </Badge>
+            )}
+          </div>
           <div className="flex gap-2">
             <Button
               variant={viewMode === "revenue" ? "default" : "outline"}
@@ -104,8 +100,8 @@ export function CategoryPieChart({ data: propData, loading: propLoading }: Categ
         </div>
       </CardHeader>
       <CardContent>
-        {loading || propLoading ? (
-          <div className="h-[300px] flex items-center justify-center">
+        {propLoading ? (
+          <div className="flex h-[300px] items-center justify-center">
             <div className="text-muted-foreground">{tAdmin("loading")}</div>
           </div>
         ) : (
@@ -120,32 +116,28 @@ export function CategoryPieChart({ data: propData, loading: propLoading }: Categ
                   outerRadius={80}
                   paddingAngle={2}
                   dataKey="value"
-                  label={({ name, percent }: { name?: string; percent?: number }) => `${name ?? ""} ${((percent ?? 0) * 100).toFixed(0)}%`}
                 >
                   {chartData.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value: unknown) => formatValue(Number(value ?? 0))} />
+                <Tooltip
+                  formatter={(value) => formatValue(Number(value))}
+                  contentStyle={{
+                    backgroundColor: "var(--popover)",
+                    borderColor: "var(--border)",
+                    color: "var(--popover-foreground)",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
+                  itemStyle={{ color: "var(--popover-foreground)" }}
+                  labelStyle={{ color: "var(--popover-foreground)", fontWeight: 600 }}
+                />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
-            <div className="mt-4 space-y-2">
-              {data.map((item, i) => {
-                const percent = total > 0 ? ((item[viewMode] / total) * 100).toFixed(1) : "0"
-                return (
-                  <div key={item.name} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
-                      <span>{item.name}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{formatValue(item[viewMode])}</span>
-                      <span className="text-muted-foreground">({percent}%)</span>
-                    </div>
-                  </div>
-                )
-              })}
+            <div className="mt-2 text-center text-sm text-muted-foreground">
+              {t("total")}: <span className="font-semibold text-foreground">{formatValue(total)}</span>
             </div>
           </>
         )}

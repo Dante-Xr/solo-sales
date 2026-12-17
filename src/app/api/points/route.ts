@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "points.update")
+    await requireAdminPermission(request, "points.edit")
 
     const body = await request.json()
     const userId = typeof body?.userId === "string" ? body.userId : ""

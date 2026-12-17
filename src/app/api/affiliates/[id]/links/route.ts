@@ -34,7 +34,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdminPermission(request, "affiliates.update")
+    await requireAdminPermission(request, "affiliates.edit")
 
     const { id } = await params
     const body = await request.json()

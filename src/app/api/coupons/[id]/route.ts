@@ -34,7 +34,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdminPermission(request, "coupons.update")
+    await requireAdminPermission(request, "coupons.edit")
 
     const { id } = await params
     const input = parseUpdateCouponInput(await request.json())
@@ -51,7 +51,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdminPermission(request, "coupons.update")
+    await requireAdminPermission(request, "coupons.edit")
 
     const { id } = await params
     const result = await deleteCouponById(id)

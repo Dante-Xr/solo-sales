@@ -9,9 +9,15 @@
  * ============================================
  */
 
+/**
+ * 修改时间：2026-12-16 17:15:00 +08:00
+ * 修改内容：语言切换保留查询参数、改用 router.replace 提升动态路由切换稳定性，补充 aria-label 与 Esc 关闭支持。
+ * 修改模型：Gemini
+ */
 "use client"
 
 import { useState, useRef, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { useLocale } from "next-intl"
 import { usePathname, useRouter } from "@/i18n/navigation"
 import { Button } from "@/components/ui/button"
@@ -25,6 +31,7 @@ const LANGUAGES = [
 export function LanguageSwitcher() {
   const locale = useLocale()
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -35,28 +42,40 @@ export function LanguageSwitcher() {
         setIsOpen(false)
       }
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false)
+      }
+    }
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside)
+      document.addEventListener("keydown", handleKeyDown)
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
     }
   }, [isOpen])
 
   const handleSelect = (newLocale: string) => {
     setIsOpen(false)
     if (newLocale === locale) return
-    router.push(pathname, { locale: newLocale as "zh" | "en" })
+    const query = searchParams.toString()
+    const targetPath = query ? `${pathname}?${query}` : pathname
+    router.replace(targetPath, { locale: newLocale as "zh" | "en" })
   }
 
   return (
     <div className="relative" ref={menuRef}>
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         className="w-9 h-9"
         onClick={() => setIsOpen(!isOpen)}
         title={locale === "zh" ? "Switch to English" : "切换到中文"}
+        aria-label={locale === "zh" ? "切换语言" : "Switch language"}
+        aria-expanded={isOpen}
       >
         <Globe className="w-4 h-4 text-foreground" />
       </Button>

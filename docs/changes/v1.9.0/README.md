@@ -15,6 +15,7 @@ github_tracking_issue: https://github.com/Dante-Xr/solo-sales/issues/2
 
 ## 范围
 
+- 复用 [首单验证](../v1.8.1/10-1688-product-import/tasks.md) 用例进行预发布演练。验证关闭自动取数后仍可维护商品，启用时验证授权、超时告警和回退。
 - 平台 Secret Manager 提供运行时密钥，缺失关键变量时 fail fast。
 - 清理 high audit 和弃用 PayPal SDK，禁止 Redis/邮件静默 mock success。
 - 为后台任务建立实际消费者、重试状态和可观测失败记录。

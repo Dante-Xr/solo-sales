@@ -34,7 +34,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await requireAdminPermission(request, "users.update")
+    const admin = await requireAdminPermission(request, "users.edit")
 
     // service 负责防重复邮箱/用户名、角色存在性、密码哈希和权限缓存失效。
     const { id } = await params

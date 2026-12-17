@@ -16,7 +16,7 @@
 
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useRouter } from "@/i18n/navigation"
 import { Link } from "@/i18n/navigation"
 import { Button } from "@/components/ui/button"
@@ -46,6 +46,7 @@ function getApiErrorMessage(result: { error?: unknown }, fallback: string): stri
 }
 
 export default function AdminLoginPage() {
+  const detailId = useId()
   const router = useRouter()
   const t = useTranslations('admin.login')
 
@@ -54,10 +55,14 @@ export default function AdminLoginPage() {
   const [remember, setRemember] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [errorDetail, setErrorDetail] = useState("")
+  const [detailOpen, setDetailOpen] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
+    setErrorDetail("")
+    setDetailOpen(false)
     setLoading(true)
 
     try {
@@ -73,9 +78,19 @@ export default function AdminLoginPage() {
         router.push("/admin")
       } else {
         setError(getApiErrorMessage(result, t('loginFailed')))
+        const retry = response.headers.get("Retry-After")
+        const seconds = retry ? (/^\d+$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry) - Date.now()) / 1000)) : NaN
+        setErrorDetail(response.status === 429
+          ? (Number.isFinite(seconds) && seconds > 0
+            ? t("rateLimitDetail", { seconds: Math.ceil(seconds) })
+            : t("rateLimitDetailUnknown"))
+          : response.status === 401 || response.status === 403
+            ? t("credentialsDetail")
+            : t("serviceDetail"))
       }
     } catch {
       setError(t('networkError'))
+      setErrorDetail(t('networkDetail'))
     } finally {
       setLoading(false)
     }
@@ -100,8 +115,29 @@ export default function AdminLoginPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <div role="alert" className="flex items-center gap-0 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+                  <span className="relative shrink-0" onMouseEnter={() => setDetailOpen(true)} onMouseLeave={() => setDetailOpen(false)}>
+                    <button
+                      type="button"
+                      aria-label={t("errorDetails")}
+                      aria-describedby={detailId}
+                      onClick={() => setDetailOpen(true)}
+                      onFocus={() => setDetailOpen(true)}
+                      onBlur={() => setDetailOpen(false)}
+                      onKeyDown={(event) => { if (event.key === "Escape") setDetailOpen(false) }}
+                      className="block rounded-sm cursor-help focus-visible:outline-2 focus-visible:outline-offset-4"
+                    >
+                      <AlertCircle aria-hidden="true" className="w-4 h-4" />
+                    </button>
+                    <span
+                      id={detailId}
+                      role="tooltip"
+                      hidden={!detailOpen}
+                      className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[70vw] rounded-md border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-md"
+                    >
+                      {errorDetail}
+                    </span>
+                  </span>
                   <span>{error}</span>
                 </div>
               )}

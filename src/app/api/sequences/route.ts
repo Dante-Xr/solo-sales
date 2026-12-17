@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "sequences.update")
+    await requireAdminPermission(request, "sequences.edit")
 
     const body = await request.json()
 

@@ -1,19 +1,7 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：用知识库文章、分类与分页类型替代 knowledge 页 any。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * RAG 知识库管理页面 (Phase 5 管理后台重构)
- * ============================================
- * 功能说明：
- *   - 知识库列表展示（支持分页、筛选、搜索）
- *   - 知识内容创建、编辑、删除
- *   - 分类管理
- *   - 使用 Refine useList hook 获取知识列表和分类
- * ============================================
- * 2026-04-13: 集成 Refine useList hook
- * 2026-04-13 23:40: 迁移到 Refine 数据获取方案
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：优化知识库页头、筛选下拉及文章卡片的移动端换行自适应。
+ * 修改模型：Gemini
  */
 
 "use client"
@@ -41,6 +29,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
+import { AdminTableState } from "@/components/admin/AdminTableState"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
+import { unwrapListData } from "@/lib/refine-data-provider"
 import { useTranslations, useLocale } from "next-intl"
 import { toast } from "sonner"
 
@@ -85,10 +76,6 @@ interface KnowledgeListPayload {
   pagination?: PaginationState
 }
 
-interface KnowledgeCategoryPayload {
-  list?: KnowledgeCategory[]
-}
-
 interface KnowledgeFormData {
   title: string
   content: string
@@ -106,8 +93,9 @@ const DEFAULT_FORM_DATA: KnowledgeFormData = {
 }
 
 export default function KnowledgePage() {
-  const t = useTranslations('admin.knowledge')
+  const t = useTranslations("admin.knowledge")
   const locale = useLocale()
+  const isZh = locale === "zh"
 
   const [searchKeyword, setSearchKeyword] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("")
@@ -118,12 +106,15 @@ export default function KnowledgePage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false)
   const [formData, setFormData] = useState<KnowledgeFormData>(DEFAULT_FORM_DATA)
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [editingItem, setEditingItem] = useState<KnowledgeItem | null>(null)
   const [deletingItem, setDeletingItem] = useState<KnowledgeItem | null>(null)
   const [selectedHistory, setSelectedHistory] = useState<KnowledgeItem | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const { query: { data: knowledgeData, isLoading: loading, refetch: refetchKnowledge } } = useList({
+  const {
+    query: { data: knowledgeData, isLoading: loading, isError, refetch: refetchKnowledge },
+  } = useList({
     resource: "knowledge",
     pagination: {
       currentPage: pagination.page,
@@ -139,7 +130,9 @@ export default function KnowledgePage() {
     },
   })
 
-  const { query: { data: categoriesData, refetch: refetchCategories } } = useList({
+  const {
+    query: { data: categoriesData, refetch: refetchCategories },
+  } = useList({
     resource: "knowledge-categories",
     pagination: { currentPage: 1, pageSize: 100 },
     queryOptions: {
@@ -147,36 +140,36 @@ export default function KnowledgePage() {
     },
   })
 
-  const knowledgeList = useMemo<KnowledgeItem[]>(() => {
-    const raw = knowledgeData?.data as KnowledgeItem[] | KnowledgeListPayload | undefined
-    if (Array.isArray(raw)) return raw
-    return raw?.list || []
-  }, [knowledgeData])
+  const knowledgeList = useMemo<KnowledgeItem[]>(
+    () => unwrapListData<KnowledgeItem>(knowledgeData?.data),
+    [knowledgeData]
+  )
 
   useEffect(() => {
     const nextPagination = (knowledgeData?.data as KnowledgeListPayload | undefined)?.pagination
     if (!nextPagination && knowledgeData?.total === undefined) return
 
-    setPagination((current) => (
+    setPagination((current) =>
       current.page === (nextPagination?.page ?? current.page) &&
       current.pageSize === (nextPagination?.pageSize ?? current.pageSize) &&
       current.total === (nextPagination?.total ?? knowledgeData?.total ?? current.total) &&
-      current.totalPages === (nextPagination?.totalPages ?? Math.ceil((knowledgeData?.total ?? current.total) / current.pageSize))
+      current.totalPages ===
+        (nextPagination?.totalPages ?? Math.ceil((knowledgeData?.total ?? current.total) / current.pageSize))
         ? current
         : {
             page: nextPagination?.page ?? current.page,
             pageSize: nextPagination?.pageSize ?? current.pageSize,
             total: nextPagination?.total ?? knowledgeData?.total ?? current.total,
-            totalPages: nextPagination?.totalPages ?? Math.ceil((knowledgeData?.total ?? current.total) / current.pageSize),
+            totalPages:
+              nextPagination?.totalPages ?? Math.ceil((knowledgeData?.total ?? current.total) / current.pageSize),
           }
-    ))
+    )
   }, [knowledgeData])
 
-  const categories = useMemo<KnowledgeCategory[]>(() => {
-    const raw = categoriesData?.data as KnowledgeCategory[] | KnowledgeCategoryPayload | undefined
-    if (Array.isArray(raw)) return raw
-    return raw?.list || []
-  }, [categoriesData])
+  const categories = useMemo<KnowledgeCategory[]>(
+    () => unwrapListData<KnowledgeCategory>(categoriesData?.data),
+    [categoriesData]
+  )
 
   const refetchAll = () => {
     refetchKnowledge()
@@ -184,7 +177,7 @@ export default function KnowledgePage() {
   }
 
   const handleSearch = () => {
-    setPagination(prev => ({ ...prev, page: 1 }))
+    setPagination((prev) => ({ ...prev, page: 1 }))
     refetchKnowledge()
   }
 
@@ -202,15 +195,32 @@ export default function KnowledgePage() {
       setEditingItem(null)
       setFormData(DEFAULT_FORM_DATA)
     }
+    setFormErrors({})
     setEditDialogOpen(true)
   }
 
+  const validateKnowledgeForm = (): boolean => {
+    const nextErrors: Record<string, string> = {}
+    if (!formData.title.trim()) {
+      nextErrors.title = isZh ? "请输入文章标题" : "Title is required"
+    }
+    if (!formData.content.trim()) {
+      nextErrors.content = isZh ? "请输入文章内容" : "Content is required"
+    }
+    if (!formData.category.trim()) {
+      nextErrors.category = isZh ? "请选择文章分类" : "Category is required"
+    }
+    setFormErrors(nextErrors)
+    return Object.keys(nextErrors).length === 0
+  }
+
   const handleSave = async () => {
+    if (!validateKnowledgeForm()) return
     setSaving(true)
     try {
       const payload: Record<string, unknown> = {
         ...formData,
-        tags: formData.tags.split(",").map(t => t.trim()).filter(Boolean),
+        tags: formData.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
       }
 
       const url = editingItem ? "/api/knowledge/" + editingItem.id : "/api/knowledge"
@@ -232,13 +242,18 @@ export default function KnowledgePage() {
 
       if (result.success) {
         setEditDialogOpen(false)
+        toast.success(
+          editingItem
+            ? isZh ? "知识文章已更新" : "Article updated"
+            : isZh ? "知识文章已创建" : "Article created"
+        )
         refetchAll()
       } else {
-        toast.error(result.error || t('saveFailed'))
+        toast.error(result.error || t("saveFailed"))
       }
     } catch (error: unknown) {
       console.error("保存知识失败:", error)
-      toast.error(t('saveFailed'))
+      toast.error(t("saveFailed"))
     } finally {
       setSaving(false)
     }
@@ -261,13 +276,14 @@ export default function KnowledgePage() {
 
       if (result.success) {
         setDeleteDialogOpen(false)
+        toast.success(isZh ? "文章已删除" : "Article deleted")
         refetchKnowledge()
       } else {
-        toast.error(result.error || t('deleteFailed'))
+        toast.error(result.error || t("deleteFailed"))
       }
     } catch (error: unknown) {
       console.error("删除知识失败:", error)
-      toast.error(t('deleteFailed'))
+      toast.error(t("deleteFailed"))
     }
   }
 
@@ -279,50 +295,52 @@ export default function KnowledgePage() {
       if (result.success) {
         setSelectedHistory(result.data)
         setHistoryDialogOpen(true)
+      } else {
+        toast.error(isZh ? "加载版本历史失败" : "Failed to load version history")
       }
     } catch (error: unknown) {
       console.error("获取历史失败:", error)
+      toast.error(isZh ? "加载版本历史失败" : "Failed to load version history")
     }
   }
 
   const getStatusBadge = (status: KnowledgeStatus) => {
     const config: Record<KnowledgeStatus, { className: string; key: string }> = {
-      DRAFT: { className: "bg-muted text-muted-foreground", key: 'status.draft' },
-      PUBLISHED: { className: "bg-success text-white dark:text-[#0c1022]", key: 'status.published' },
-      ARCHIVED: { className: "bg-warning text-[#0c1022]", key: 'status.archived' },
+      DRAFT: { className: "bg-muted text-muted-foreground", key: "status.draft" },
+      PUBLISHED: { className: "bg-success text-white dark:text-[#0c1022]", key: "status.published" },
+      ARCHIVED: { className: "bg-warning text-[#0c1022]", key: "status.archived" },
     }
     const { className, key } = config[status]
     return <Badge className={className}>{t(key)}</Badge>
   }
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleString(locale === "zh" ? "zh-CN" : "en-US")
+    return new Date(dateStr).toLocaleString(isZh ? "zh-CN" : "en-US")
   }
 
   return (
-    <div className="min-h-screen bg-muted/50 p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* 页面标题 */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-primary" />
-            <h1 className="text-2xl font-bold">{t('pageTitle')}</h1>
-          </div>
-          <Button onClick={() => handleOpenEdit()}>
-            <Plus className="w-4 h-4 mr-2" />
-            {t('newArticle')}
-          </Button>
-        </div>
+    <>
+      <div className="mx-auto max-w-7xl space-y-6">
+        <AdminPageHeader
+          icon={BookOpen}
+          title={t("pageTitle")}
+          actions={
+            <Button onClick={() => handleOpenEdit()}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("newArticle")}
+            </Button>
+          }
+        />
 
         {/* 搜索和筛选 */}
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-wrap gap-4">
-              <div className="flex-1 min-w-[200px]">
+              <div className="min-w-[200px] flex-1">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder={t('searchPlaceholder')}
+                    placeholder={t("searchPlaceholder")}
                     value={searchKeyword}
                     onChange={(e) => setSearchKeyword(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -335,11 +353,11 @@ export default function KnowledgePage() {
                 value={selectedCategory}
                 onChange={(e) => {
                   setSelectedCategory(e.target.value)
-                  setPagination(prev => ({ ...prev, page: 1 }))
+                  setPagination((prev) => ({ ...prev, page: 1 }))
                 }}
-                className="px-3 py-2 border rounded-md bg-background"
+                className="w-full rounded-md border bg-background px-3 py-2 sm:w-auto"
               >
-                <option value="">{t('allCategories')}</option>
+                <option value="">{t("allCategories")}</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.name}>
                     {cat.name}
@@ -351,19 +369,19 @@ export default function KnowledgePage() {
                 value={selectedStatus}
                 onChange={(e) => {
                   setSelectedStatus(e.target.value as KnowledgeStatus | "")
-                  setPagination(prev => ({ ...prev, page: 1 }))
+                  setPagination((prev) => ({ ...prev, page: 1 }))
                 }}
-                className="px-3 py-2 border rounded-md bg-background"
+                className="w-full rounded-md border bg-background px-3 py-2 sm:w-auto"
               >
-                <option value="">{t('allStatus')}</option>
-                <option value="DRAFT">{t('status.draft')}</option>
-                <option value="PUBLISHED">{t('status.published')}</option>
-                <option value="ARCHIVED">{t('status.archived')}</option>
+                <option value="">{t("allStatus")}</option>
+                <option value="DRAFT">{t("status.draft")}</option>
+                <option value="PUBLISHED">{t("status.published")}</option>
+                <option value="ARCHIVED">{t("status.archived")}</option>
               </select>
 
               <Button variant="outline" onClick={handleSearch}>
-                <Search className="w-4 h-4 mr-2" />
-                {t('search')}
+                <Search className="mr-2 h-4 w-4" />
+                {t("search")}
               </Button>
             </div>
           </CardContent>
@@ -373,43 +391,41 @@ export default function KnowledgePage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              {t('articles')}
-              <span className="text-sm font-normal text-muted-foreground ml-2">
-                ({pagination.total} {t('items')})
+              {t("articles")}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                ({pagination.total} {t("items")})
               </span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('loading')}
-              </div>
-            ) : knowledgeList.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('noData')}
-              </div>
-            ) : (
+            <AdminTableState
+              loading={loading}
+              error={isError}
+              isEmpty={knowledgeList.length === 0}
+              emptyMessage={t("noData")}
+              onRetry={() => void refetchKnowledge()}
+            >
               <div className="space-y-4">
                 {knowledgeList.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-start justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                    className="flex flex-col gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-start sm:justify-between"
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-medium truncate">{item.title}</h3>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <h3 className="truncate font-medium">{item.title}</h3>
                         {getStatusBadge(item.status)}
                       </div>
-                      <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
+                      <p className="mb-2 line-clamp-2 text-sm text-muted-foreground">
                         {item.content}
                       </p>
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
-                          <FolderOpen className="w-3 h-3" />
+                          <FolderOpen className="h-3 w-3" />
                           {item.category}
                         </span>
                         <span className="flex items-center gap-1">
-                          <Tag className="w-3 h-3" />
+                          <Tag className="h-3 w-3" />
                           {item.tags.slice(0, 3).join(", ")}
                           {item.tags.length > 3 && "..."}
                         </span>
@@ -417,29 +433,47 @@ export default function KnowledgePage() {
                         <span>{formatDate(item.updatedAt)}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 ml-4">
-                      <Button variant="ghost" size="icon" onClick={() => handleViewHistory(item)}>
-                        <History className="w-4 h-4" />
+                    <div className="flex items-center justify-end gap-2 sm:ml-4">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleViewHistory(item)}
+                        aria-label={t("versionHistory")}
+                        title={t("versionHistory")}
+                      >
+                        <History className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(item)}>
-                        <Edit className="w-4 h-4" />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleOpenEdit(item)}
+                        aria-label={t("editArticle")}
+                        title={t("editArticle")}
+                      >
+                        <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleOpenDelete(item)}>
-                        <Trash2 className="w-4 h-4 text-destructive" />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleOpenDelete(item)}
+                        aria-label={t("buttons.delete")}
+                        title={t("buttons.delete")}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
                   </div>
                 ))}
 
                 {pagination.totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 mt-4">
+                  <div className="mt-4 flex items-center justify-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       disabled={pagination.page <= 1}
-                      onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
+                      onClick={() => setPagination((prev) => ({ ...prev, page: prev.page - 1 }))}
                     >
-                      {t('previous')}
+                      {t("previous")}
                     </Button>
                     <span className="text-sm text-muted-foreground">
                       {pagination.page} / {pagination.totalPages}
@@ -448,101 +482,111 @@ export default function KnowledgePage() {
                       variant="outline"
                       size="sm"
                       disabled={pagination.page >= pagination.totalPages}
-                      onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
+                      onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))}
                     >
-                      {t('next')}
+                      {t("next")}
                     </Button>
                   </div>
                 )}
               </div>
-            )}
+            </AdminTableState>
           </CardContent>
         </Card>
       </div>
 
       {/* 创建/编辑 Dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-h-[80vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {editingItem ? t('editArticle') : t('newArticle')}
-            </DialogTitle>
+            <DialogTitle>{editingItem ? t("editArticle") : t("newArticle")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div>
-              <label className="text-sm font-medium mb-1 block">
-                {t('form.title')} *
-              </label>
+              <label className="mb-1 block text-sm font-medium">{t("form.title")} *</label>
               <Input
                 value={formData.title}
-                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-                placeholder={t('form.titlePlaceholder')}
+                onChange={(e) => {
+                  setFormData((prev) => ({ ...prev, title: e.target.value }))
+                  if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: "" }))
+                }}
+                placeholder={t("form.titlePlaceholder")}
               />
+              {formErrors.title && (
+                <p className="mt-1 text-xs text-destructive">{formErrors.title}</p>
+              )}
             </div>
             <div>
-              <label className="text-sm font-medium mb-1 block">
-                {t('form.content')} *
-              </label>
+              <label className="mb-1 block text-sm font-medium">{t("form.content")} *</label>
               <textarea
                 value={formData.content}
-                onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
-                placeholder={t('form.contentPlaceholder')}
-                className="w-full min-h-[200px] px-3 py-2 border rounded-md bg-background"
+                onChange={(e) => {
+                  setFormData((prev) => ({ ...prev, content: e.target.value }))
+                  if (formErrors.content) setFormErrors((prev) => ({ ...prev, content: "" }))
+                }}
+                placeholder={t("form.contentPlaceholder")}
+                className="min-h-[200px] w-full rounded-md border bg-background px-3 py-2"
               />
+              {formErrors.content && (
+                <p className="mt-1 text-xs text-destructive">{formErrors.content}</p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-medium mb-1 block">
-                  {t('form.category')} *
-                </label>
+                <label className="mb-1 block text-sm font-medium">{t("form.category")} *</label>
                 <select
                   value={formData.category}
-                  onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-md bg-background"
+                  onChange={(e) => {
+                    setFormData((prev) => ({ ...prev, category: e.target.value }))
+                    if (formErrors.category) setFormErrors((prev) => ({ ...prev, category: "" }))
+                  }}
+                  className="w-full rounded-md border bg-background px-3 py-2"
                 >
-                  <option value="">{t('form.selectCategory')}</option>
+                  <option value="">{t("form.selectCategory")}</option>
                   {categories.map((cat) => (
                     <option key={cat.id} value={cat.name}>
                       {cat.name}
                     </option>
                   ))}
                 </select>
+                {formErrors.category && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.category}</p>
+                )}
               </div>
               <div>
-                <label className="text-sm font-medium mb-1 block">
-                  {t('form.status')}
-                </label>
+                <label className="mb-1 block text-sm font-medium">{t("form.status")}</label>
                 <select
                   value={formData.status}
-                  onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as KnowledgeStatus }))}
-                  className="w-full px-3 py-2 border rounded-md bg-background"
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, status: e.target.value as KnowledgeStatus }))
+                  }
+                  className="w-full rounded-md border bg-background px-3 py-2"
                 >
-                  <option value="DRAFT">{t('status.draft')}</option>
-                  <option value="PUBLISHED">{t('status.published')}</option>
-                  <option value="ARCHIVED">{t('status.archived')}</option>
+                  <option value="DRAFT">{t("status.draft")}</option>
+                  <option value="PUBLISHED">{t("status.published")}</option>
+                  <option value="ARCHIVED">{t("status.archived")}</option>
                 </select>
               </div>
             </div>
             <div>
-              <label className="text-sm font-medium mb-1 block">
-                {t('form.tags')}
-                <span className="text-xs text-muted-foreground font-normal ml-1">
-                  ({t('form.separatedByComma')})
+              <label className="mb-1 block text-sm font-medium">
+                {t("form.tags")}
+                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                  ({t("form.separatedByComma")})
                 </span>
               </label>
               <Input
                 value={formData.tags}
-                onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
-                placeholder={t('form.tagsPlaceholder')}
+                onChange={(e) => setFormData((prev) => ({ ...prev, tags: e.target.value }))}
+                placeholder={t("form.tagsPlaceholder")}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
-              {t('buttons.cancel')}
+              {t("buttons.cancel")}
             </Button>
             <Button onClick={handleSave} disabled={saving}>
-              {saving ? t('buttons.saving') : t('buttons.save')}
+              {saving ? t("buttons.saving") : t("buttons.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -552,17 +596,15 @@ export default function KnowledgePage() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('confirmDelete.title')}</DialogTitle>
+            <DialogTitle>{t("confirmDelete.title")}</DialogTitle>
           </DialogHeader>
-          <p className="py-4">
-            {t('confirmDelete.description')}
-          </p>
+          <p className="py-4">{t("confirmDelete.description")}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
-              {t('buttons.cancel')}
+              {t("buttons.cancel")}
             </Button>
             <Button variant="destructive" onClick={handleConfirmDelete}>
-              {t('buttons.delete')}
+              {t("buttons.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -570,40 +612,36 @@ export default function KnowledgePage() {
 
       {/* 历史记录 Dialog */}
       <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-h-[80vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {t('versionHistory')} - {selectedHistory?.title}
+              {t("versionHistory")} - {selectedHistory?.title}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             {selectedHistory?.history && selectedHistory.history.length > 0 ? (
-              selectedHistory.history.map((h: { version: number; changedAt: string; changedBy: string }) => (
-                <div key={h.version} className="p-4 border rounded-lg">
-                  <div className="flex items-center justify-between mb-2">
+              selectedHistory.history.map((h) => (
+                <div key={h.version} className="rounded-lg border p-4">
+                  <div className="mb-2 flex items-center justify-between">
                     <Badge variant="outline">v{h.version}</Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDate(h.changedAt)}
-                    </span>
+                    <span className="text-xs text-muted-foreground">{formatDate(h.changedAt)}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {t('changedBy')}: {h.changedBy}
+                    {t("changedBy")}: {h.changedBy}
                   </p>
                 </div>
               ))
             ) : (
-              <p className="text-center text-muted-foreground">
-                {t('noHistory')}
-              </p>
+              <p className="text-center text-muted-foreground">{t("noHistory")}</p>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setHistoryDialogOpen(false)}>
-              {t('buttons.close')}
+              {t("buttons.close")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

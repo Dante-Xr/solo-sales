@@ -1,22 +1,7 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：用商品与分类分页类型替代商品管理页 any，并清理未使用翻译变量。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 商品管理页面 (Phase 5 管理后台重构 + v1.2 Phase 1 快速操作)
- * ============================================
- * 功能说明：
- *   - 商品列表展示（支持分页、筛选、搜索）
- *   - 商品创建、编辑、删除
- *   - 分类管理
- *   - 移动端卡片视图 + PC 端表格视图
- *   - React.memo 和 useMemo 优化渲染性能
- *   - 使用 Refine useList/useOne hook
- *   - v1.2 Phase 1: 行内快速编辑（价格、库存）、上下架开关、批量折扣
- * ============================================
- * 2026-04-13: 集成 Refine useList/useOne hook
- * 2026-04-24: 集成 Phase 1 快速操作组件
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：消除商品列表/骨架屏首屏 isMobile 水合闪烁，改为纯 CSS 断点切换，并优化页头、筛选与批量工具栏窄屏换行。
+ * 修改模型：Gemini
  */
 
 "use client"
@@ -31,6 +16,8 @@ import {
   ToggleLeft,
   ToggleRight,
   Percent,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react"
 import { useList } from "@refinedev/core"
 import { Button } from "@/components/ui/button"
@@ -57,6 +44,8 @@ import { MobileProductCard } from "@/components/admin/MobileProductCard"
 import { QuickEditCell } from "@/components/admin/products/QuickEditCell"
 import { StockAdjuster } from "@/components/admin/products/StockAdjuster"
 import { BatchDiscountModal } from "@/components/admin/products/BatchDiscountModal"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
+import { unwrapListData } from "@/lib/refine-data-provider"
 import { toast } from "sonner"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
@@ -113,11 +102,6 @@ interface PaginationState {
   totalPages: number
 }
 
-interface ProductListPayload {
-  list?: Product[]
-  pagination?: PaginationState
-}
-
 // ============================================
 // 默认表单数据
 // ============================================
@@ -146,7 +130,7 @@ export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState("")
   const [pagination, setPagination] = useState<PaginationState>({ page: 1, pageSize: 10, total: 0, totalPages: 0 })
 
-  const { query: { data: productListData, isLoading: loading, refetch } } = useList({
+  const { query: { data: productListData, isLoading: loading, isError, refetch } } = useList({
     resource: "products",
     pagination: {
       currentPage: pagination.page,
@@ -169,16 +153,15 @@ export default function ProductsPage() {
     },
   })
 
-  const productList = useMemo<Product[]>(() => {
-    const raw = productListData?.data as Product[] | ProductListPayload | undefined
-    if (Array.isArray(raw)) return raw
-    return raw?.list || []
-  }, [productListData])
+  const productList = useMemo<Product[]>(
+    () => unwrapListData<Product>(productListData?.data),
+    [productListData]
+  )
 
-  const categories = useMemo<Category[]>(() => {
-    const raw = categoryData?.data as Category[] | undefined
-    return Array.isArray(raw) ? raw : []
-  }, [categoryData])
+  const categories = useMemo<Category[]>(
+    () => unwrapListData<Category>(categoryData?.data),
+    [categoryData]
+  )
 
   useEffect(() => {
     if (productListData?.total === undefined) return
@@ -298,7 +281,7 @@ export default function ProductsPage() {
         setEditDialogOpen(false)
         refetch()
       } else {
-        toast.error(result.error || (isZh ? "保存失败" : "Save failed"))
+        toast.error((typeof result.error === "string" ? result.error : result.error?.message) || (isZh ? "保存失败" : "Save failed"))
       }
     } catch (error: unknown) {
       console.error("保存商品失败:", error)
@@ -329,7 +312,7 @@ export default function ProductsPage() {
         setDeleteDialogOpen(false)
         refetch()
       } else {
-        toast.error(result.error || (isZh ? "删除失败" : "Delete failed"))
+        toast.error((typeof result.error === "string" ? result.error : result.error?.message) || (isZh ? "删除失败" : "Delete failed"))
       }
     } catch (error: unknown) {
       console.error("删除商品失败:", error)
@@ -351,7 +334,7 @@ export default function ProductsPage() {
       if (result.success) {
         refetch()
       } else {
-        toast.error(result.error || (isZh ? "操作失败" : "Operation failed"))
+        toast.error((typeof result.error === "string" ? result.error : result.error?.message) || (isZh ? "操作失败" : "Operation failed"))
       }
     } catch (error: unknown) {
       console.error("切换状态失败:", error)
@@ -380,7 +363,7 @@ export default function ProductsPage() {
         refetch()
         return true
       } else {
-        toast.error(result.error || (isZh ? "更新失败" : "Update failed"))
+        toast.error((typeof result.error === "string" ? result.error : result.error?.message) || (isZh ? "更新失败" : "Update failed"))
         return false
       }
     } catch (error: unknown) {
@@ -429,7 +412,7 @@ export default function ProductsPage() {
         refetch()
         return true
       } else {
-        toast.error(result.error || (isZh ? "批量折扣失败" : "Batch discount failed"))
+        toast.error((typeof result.error === "string" ? result.error : result.error?.message) || (isZh ? "批量折扣失败" : "Batch discount failed"))
         return false
       }
     } catch (error: unknown) {
@@ -506,7 +489,7 @@ export default function ProductsPage() {
         setSelectedProducts(new Set())
         refetch()
       } else {
-        toast.error(result.error || (isZh ? "批量操作失败" : "Batch operation failed"))
+        toast.error((typeof result.error === "string" ? result.error : result.error?.message) || (isZh ? "批量操作失败" : "Batch operation failed"))
       }
     } catch (error: unknown) {
       console.error("批量操作失败:", error)
@@ -539,17 +522,16 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      {/* 页面标题 */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Package className="w-8 h-8 text-primary" />
-          <h1 className="text-2xl font-bold">{adminT("productManagement")}</h1>
-        </div>
-        <Button onClick={() => handleOpenEdit()}>
-          <Plus className="w-4 h-4 mr-2" />
-          {adminT("addProduct")}
-        </Button>
-      </div>
+      <AdminPageHeader
+        icon={Package}
+        title={adminT("productManagement")}
+        actions={
+          <Button onClick={() => handleOpenEdit()}>
+            <Plus className="w-4 h-4 mr-2" />
+            {adminT("addProduct")}
+          </Button>
+        }
+      />
 
       {/* 搜索和筛选 */}
       <Card>
@@ -576,7 +558,7 @@ export default function ProductsPage() {
                 setSelectedCategory(e.target.value)
                 setPagination(prev => ({ ...prev, page: 1 }))
               }}
-              className="px-3 py-2 border rounded-md bg-background min-w-[150px]"
+              className="w-full rounded-md border bg-background px-3 py-2 sm:w-auto sm:min-w-[150px]"
             >
               <option value="">{adminT("products.allCategories")}</option>
               {categories.map((cat) => (
@@ -597,7 +579,7 @@ export default function ProductsPage() {
       {/* 商品列表 */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               {adminT("products.listTitle")}
               <span className="text-sm font-normal text-muted-foreground ml-2">
@@ -605,7 +587,7 @@ export default function ProductsPage() {
               </span>
             </div>
             {selectedProducts.size > 0 && (
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-muted-foreground">
                   {isZh ? "已选择" : "Selected"} {selectedProducts.size} {isZh ? "项" : "items"}
                 </span>
@@ -649,7 +631,7 @@ export default function ProductsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            isMobile ? (
+            <>
               <div className="md:hidden space-y-4">
                 {Array.from({ length: 5 }, (_, i) => (
                   <div key={i} className="border rounded-lg p-4 space-y-3 animate-pulse">
@@ -667,7 +649,6 @@ export default function ProductsPage() {
                   </div>
                 ))}
               </div>
-            ) : (
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -706,28 +687,39 @@ export default function ProductsPage() {
                   </tbody>
                 </table>
               </div>
-            )
+            </>
+          ) : isError ? (
+            <div role="alert" className="flex flex-col items-center justify-center rounded-xl border border-destructive/30 bg-destructive/5 px-6 py-12 text-center">
+              <AlertCircle className="mb-3 h-10 w-10 text-destructive" aria-hidden="true" />
+              <p className="text-sm font-medium text-destructive">
+                {isZh ? "加载商品列表失败或无访问权限，请稍后重试" : "Failed to load products or insufficient permissions"}
+              </p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {isZh ? "重新加载" : "Retry"}
+              </Button>
+            </div>
           ) : productList.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               {adminT("noData")}
             </div>
-          ) : isMobile ? (
-            // 移动端卡片视图
-            <div className="md:hidden">
-              {productList.map((product) => (
-                <MobileProductCard
-                  key={product.id}
-                  product={product}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleOpenDelete}
-                  onToggleStatus={handleToggleStatus}
-                  isZh={isZh}
-                />
-              ))}
-            </div>
           ) : (
-            // PC 端表格视图 - Phase 1: 集成快速操作组件
-            <div className="hidden md:block overflow-x-auto">
+            <>
+              {/* 移动端卡片视图：纯 CSS 响应式切换 */}
+              <div className="md:hidden">
+                {productList.map((product) => (
+                  <MobileProductCard
+                    key={product.id}
+                    product={product}
+                    onEdit={handleOpenEdit}
+                    onDelete={handleOpenDelete}
+                    onToggleStatus={handleToggleStatus}
+                    isZh={isZh}
+                  />
+                ))}
+              </div>
+              {/* PC 端表格视图 - Phase 1: 集成快速操作组件 */}
+              <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b">
@@ -844,6 +836,7 @@ export default function ProductsPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* 分页 */}
@@ -1297,17 +1290,19 @@ export default function ProductsPage() {
         onApply={handleBatchDiscount}
       />
 
-      {/* 批量操作栏 */}
-      {selectedProducts.size > 0 && !isMobile && (
-        <BatchActionBar
-          selectedCount={selectedProducts.size}
-          onPublish={() => handleOpenBatchAction("publish")}
-          onUnpublish={() => handleOpenBatchAction("unpublish")}
-          onDelete={() => handleOpenBatchAction("delete")}
-          onDiscount={() => handleOpenBatchAction("discount")}
-          onClear={() => setSelectedProducts(new Set())}
-          isZh={isZh}
-        />
+      {/* 批量操作栏（仅桌面端展示，使用纯 CSS 断点隐藏） */}
+      {selectedProducts.size > 0 && (
+        <div className="hidden md:block">
+          <BatchActionBar
+            selectedCount={selectedProducts.size}
+            onPublish={() => handleOpenBatchAction("publish")}
+            onUnpublish={() => handleOpenBatchAction("unpublish")}
+            onDelete={() => handleOpenBatchAction("delete")}
+            onDiscount={() => handleOpenBatchAction("discount")}
+            onClear={() => setSelectedProducts(new Set())}
+            isZh={isZh}
+          />
+        </div>
       )}
     </div>
   )

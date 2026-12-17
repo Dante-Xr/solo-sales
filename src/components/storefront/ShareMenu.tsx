@@ -52,8 +52,7 @@ const SOCIAL_PLATFORMS = [
   {
     name: "TikTok",
     icon: TikTokIcon,
-    getUrl: () =>
-      `https://www.tiktok.com/@user/video/${Date.now()}`,
+    getUrl: () => "https://www.tiktok.com/",
     color: "hover:bg-black/10",
     iconColor: "text-black dark:text-white",
   },

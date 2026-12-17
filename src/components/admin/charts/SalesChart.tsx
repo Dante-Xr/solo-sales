@@ -260,7 +260,15 @@ export function SalesChart({ data: propData, compareData: propCompareData, loadi
           <YAxis width={48} tick={{ fontSize: 12 }} />
           <Tooltip
             formatter={(value: unknown) => valueFormatter(Number(value ?? 0))}
-            contentStyle={{ borderRadius: "8px", fontSize: "12px" }}
+            contentStyle={{
+              backgroundColor: "var(--popover)",
+              borderColor: "var(--border)",
+              color: "var(--popover-foreground)",
+              borderRadius: "8px",
+              fontSize: "12px",
+            }}
+            itemStyle={{ color: "var(--popover-foreground)" }}
+            labelStyle={{ color: "var(--popover-foreground)", fontWeight: 600 }}
           />
           <Legend />
           {config.metrics.map((metric) => (

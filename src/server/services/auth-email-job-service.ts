@@ -89,7 +89,7 @@ export function buildDeliveredVerification(input: QueuedVerification, acceptedAt
 async function send(message: AuthEmailMessage) {
   const port = Number(process.env.SMTP_PORT)
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || ![465, 587].includes(port)) throw new Error("SMTP recovery delivery is not configured")
-  const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, requireTLS: port === 587, tls: { rejectUnauthorized: true }, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 10_000 })
+  const transporter = nodemailer.createTransport({ localAddress: process.env.SMTP_LOCAL_ADDRESS, host: process.env.SMTP_HOST, port, secure: port === 465, requireTLS: port === 587, tls: { rejectUnauthorized: true }, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 10_000 })
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     // Bound the request-time attempt; the durable queue handles subsequent retries.

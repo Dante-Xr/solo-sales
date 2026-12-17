@@ -1,4 +1,10 @@
 /**
+ * 修改时间：2026-12-15 15:05:00 +08:00
+ * 修改内容：导出可选权限读取 hook（useOptionalPermissions），供布局与全局搜索复用全局权限上下文而无需重复请求接口。
+ * 修改模型：Gemini
+ */
+
+/**
  * ============================================
  * 前端权限 Hook (v0.5.0)
  * ============================================
@@ -136,6 +142,13 @@ export function usePermissions() {
     throw new Error("usePermissions must be used within a PermissionProvider")
   }
   return context
+}
+
+/**
+ * 安全读取权限上下文（未包裹 PermissionProvider 时返回 null，便于布局与独立组件测试降级）
+ */
+export function useOptionalPermissions() {
+  return useContext(PermissionContext)
 }
 
 export function useHasPermission(permission: string) {

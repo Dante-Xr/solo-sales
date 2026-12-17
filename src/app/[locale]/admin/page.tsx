@@ -1,28 +1,14 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：清理仪表盘未使用 useState，并用聚合响应类型替代 dashboard any。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 后台管理控制台页面 (Phase 2 图表增强)
- * ============================================
- * 功能说明：
- *   - 使用聚合 Dashboard API，单次请求获取所有数据
- *   - 使用 Refine useCustom hook 获取数据
- *   - 集成 Tremor KPI 卡片组件
- *   - 集成增强版销售趋势图表（支持配置面板）
- *   - 新增商品排行、分类占比、转化漏斗、用户增长图表
- *   - 最近订单列表
- * ============================================
- * 2026-04-13: 集成 Refine + Tremor 组件
- * 2026-04-24: Phase 2 图表增强，新增多维度图表
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：修复仪表盘底部双卡片在小屏/平板网格跨度过大导致的横向溢出，并支持头部换行。
+ * 修改模型：Gemini
  */
 
 "use client"
 
 import { useMemo } from "react"
 import { useCustom } from "@refinedev/core"
-import { DollarSign, Package, ShoppingCart, Users, RefreshCw } from "lucide-react"
+import { AlertCircle, DollarSign, Package, ShoppingCart, Users, RefreshCw } from "lucide-react"
 import { useTranslations, useLocale } from "next-intl"
 import { Link } from "@/i18n/navigation"
 import { SalesChart } from "@/components/admin/charts/SalesChart"
@@ -33,6 +19,7 @@ import { UserGrowthChart } from "@/components/admin/charts/UserGrowthChart"
 import { KpiGrid } from "@/components/admin/KpiCard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
 
 interface DashboardStats {
   totalRevenue: number
@@ -81,7 +68,7 @@ export default function AdminDashboard() {
   const locale = useLocale()
   const isZh = locale === "zh"
 
-  const { query: { data: dashboardResponse, isLoading: loading, refetch, isRefetching } } = useCustom({
+  const { query: { data: dashboardResponse, isLoading: loading, isError, refetch, isRefetching } } = useCustom({
     url: "/api/admin/dashboard",
     method: "get",
     queryOptions: {
@@ -188,20 +175,40 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-2xl font-bold tracking-tight">{t("dashboard")}</h2>
-          {fromCache && (
+      <AdminPageHeader
+        title={t("dashboard")}
+        badge={
+          fromCache ? (
             <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">
               {isZh ? "缓存" : "Cached"}
             </span>
-          )}
+          ) : undefined
+        }
+        actions={
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefetching}>
+            <RefreshCw className={`w-4 h-4 mr-2 ${isRefetching ? "animate-spin" : ""}`} />
+            {isRefetching ? t('updating') : t('refreshData') || (isZh ? "刷新数据" : "Refresh")}
+          </Button>
+        }
+      />
+
+      {isError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+        >
+          <div className="flex items-center gap-2 text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {isZh ? "控制台统计数据加载失败，当前可能未显示最新指标" : "Failed to load dashboard metrics"}
+            </span>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleRefresh}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            {isZh ? "重试" : "Retry"}
+          </Button>
         </div>
-        <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefetching}>
-          <RefreshCw className={`w-4 h-4 mr-2 ${isRefetching ? "animate-spin" : ""}`} />
-          {isRefetching ? t('updating') : t('refreshData') || (isZh ? "刷新数据" : "Refresh")}
-        </Button>
-      </div>
+      )}
 
       <KpiGrid cards={kpiCards} />
 
@@ -218,7 +225,7 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="col-span-4">
+        <Card className="col-span-1 md:col-span-2 lg:col-span-4">
           <CardHeader>
             <CardTitle>{t("recentOrders")}</CardTitle>
           </CardHeader>
@@ -263,7 +270,7 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="col-span-3">
+        <Card className="col-span-1 md:col-span-2 lg:col-span-3">
           <CardHeader>
             <CardTitle>{isZh ? "快速入口" : "Quick Access"}</CardTitle>
           </CardHeader>

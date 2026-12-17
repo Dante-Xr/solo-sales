@@ -1,9 +1,9 @@
 /**
  * ============================================
- * 1866 批发商 - 数据映射器 (Task 1.8)
+ * 1688 批发商 - 数据映射器 (Task 1.8)
  * ============================================
  * 功能说明：
- *   - 将 1866 批发商品数据映射为系统商品格式
+ *   - 将 1688 批发商品数据映射为系统商品格式
  *   - 实现价格计算、库存映射等逻辑
  * ============================================
  */
@@ -76,7 +76,7 @@ export function calculatePrice(
 }
 
 /**
- * 将 1866 商品数组映射为系统商品数组
+ * 将 1688 商品数组映射为系统商品数组
  */
 export function mapProducts(
   products: WholesalerProduct[],
@@ -146,12 +146,12 @@ export function mapSingleProduct(
     name: product.name,
     description: product.description || "",
     price,
-    originalPrice: product.retailPrice || price * 1.2, // 如果没有零售价，估算
+    originalPrice: product.retailPrice || undefined,
     stock: product.stock || 0,
     images: JSON.stringify(images),
     category: product.category || config.defaultCategory,
     tags: JSON.stringify(tags),
-    isPublished: true, // 默认上架
+    isPublished: false, // 审核前不对外展示
     wholesaler: product.wholesaler,
   }
 }

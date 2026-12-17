@@ -83,7 +83,7 @@ export function StorefrontFooter() {
               <div className="grid size-10 place-items-center rounded-lg bg-foreground">
                 <span className="font-bold text-background text-lg">S</span>
               </div>
-              <span className="text-xl font-bold">Solo Sales</span>
+              <span className="text-xl font-bold">SoloSales</span>
             </div>
             <p className="text-muted-foreground text-sm leading-relaxed">
               {t("description")}
@@ -191,6 +191,7 @@ export function StorefrontFooter() {
                 type="submit"
                 size="icon"
                 className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
+                aria-label={t("newsletter")}
               >
                 <ArrowRight className="w-4 h-4" />
               </Button>

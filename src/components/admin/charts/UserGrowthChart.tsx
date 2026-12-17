@@ -1,19 +1,15 @@
 /**
- * ============================================
- * 用户增长趋势图表组件 (Phase 2 图表增强)
- * ============================================
- * 功能说明：
- *   - 折线图展示新用户/活跃用户趋势
- *   - 支持日期范围选择
- *   - 响应式设计，支持暗色模式
- * ============================================
+ * 修改时间：2026-12-15 11:30:00 +08:00
+ * 修改内容：移除 Math.random 伪随机数据生成，未传入真实数据时改用确定性示例数据并显式展示示例数据徽章。
+ * 修改模型：Gemini
  */
 
 "use client"
 
-import { useState, useEffect } from "react"
+import { useMemo } from "react"
 import { AreaChart } from "@tremor/react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import { useTranslations, useLocale } from "next-intl"
 
 interface UserGrowthData {
@@ -27,48 +23,28 @@ interface UserGrowthChartProps {
   loading?: boolean
 }
 
-export function UserGrowthChart({ data: propData, loading: propLoading }: UserGrowthChartProps) {
+const SAMPLE_USER_GROWTH: UserGrowthData[] = [
+  { date: "D-14", newUsers: 24, activeUsers: 148 },
+  { date: "D-12", newUsers: 31, activeUsers: 162 },
+  { date: "D-10", newUsers: 28, activeUsers: 171 },
+  { date: "D-8", newUsers: 36, activeUsers: 185 },
+  { date: "D-6", newUsers: 42, activeUsers: 196 },
+  { date: "D-4", newUsers: 39, activeUsers: 210 },
+  { date: "D-2", newUsers: 47, activeUsers: 228 },
+  { date: "Today", newUsers: 52, activeUsers: 244 },
+]
+
+export function UserGrowthChart({ data: propData, loading: propLoading = false }: UserGrowthChartProps) {
   const t = useTranslations("admin.charts.userGrowth")
   const tAdmin = useTranslations("admin")
   const locale = useLocale()
-  const [data, setData] = useState<UserGrowthData[]>(propData || [])
-  const [loading, setLoading] = useState(propLoading ?? true)
+  const isZh = locale === "zh"
 
-  useEffect(() => {
-    if (propData && propData.length > 0) {
-      setData(propData)
-      setLoading(false)
-      return
-    }
-
-    const generateMockData = (): UserGrowthData[] => {
-      const result: UserGrowthData[] = []
-      const today = new Date()
-
-      for (let i = 29; i >= 0; i--) {
-        const date = new Date(today)
-        date.setDate(date.getDate() - i)
-
-        result.push({
-          date: date.toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", {
-            month: "short",
-            day: "numeric",
-          }),
-          newUsers: Math.floor(Math.random() * 50) + 10,
-          activeUsers: Math.floor(Math.random() * 200) + 100,
-        })
-      }
-
-      return result
-    }
-
-    setLoading(true)
-    const timer = setTimeout(() => {
-      setData(generateMockData())
-      setLoading(false)
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [locale])
+  const hasRealData = Boolean(propData && propData.length > 0)
+  const data = useMemo<UserGrowthData[]>(
+    () => (hasRealData ? propData! : SAMPLE_USER_GROWTH),
+    [hasRealData, propData]
+  )
 
   const chartData = data.map((d) => ({
     date: d.date,
@@ -77,24 +53,32 @@ export function UserGrowthChart({ data: propData, loading: propLoading }: UserGr
   }))
 
   const totalNewUsers = data.reduce((sum, d) => sum + d.newUsers, 0)
-  const avgActiveUsers = data.length > 0
-    ? Math.round(data.reduce((sum, d) => sum + d.activeUsers, 0) / data.length)
-    : 0
+  const avgActiveUsers =
+    data.length > 0
+      ? Math.round(data.reduce((sum, d) => sum + d.activeUsers, 0) / data.length)
+      : 0
 
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">{t("title")}</CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-lg">{t("title")}</CardTitle>
+          {!hasRealData && (
+            <Badge variant="outline" className="border-warning/50 text-xs text-warning">
+              {isZh ? "示例数据" : "Sample Data"}
+            </Badge>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
-        {loading || propLoading ? (
-          <div className="h-[250px] flex items-center justify-center">
+        {propLoading ? (
+          <div className="flex h-[250px] items-center justify-center">
             <div className="text-muted-foreground">{tAdmin("loading")}</div>
           </div>
         ) : (
           <>
             <AreaChart
-              className="h-[250px] mt-4"
+              className="mt-4 h-[250px]"
               data={chartData}
               index="date"
               categories={[t("newUsers"), t("activeUsers")]}
@@ -103,13 +87,13 @@ export function UserGrowthChart({ data: propData, loading: propLoading }: UserGr
               showLegend={true}
               showAnimation={true}
             />
-            <div className="grid grid-cols-2 gap-4 mt-4 pt-4 border-t">
+            <div className="mt-4 grid grid-cols-2 gap-4 border-t pt-4">
               <div className="text-center">
-                <div className="text-2xl font-bold">{totalNewUsers.toLocaleString()}</div>
+                <div className="text-2xl font-bold tabular-nums">{totalNewUsers.toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">{t("totalNewUsers")}</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold">{avgActiveUsers.toLocaleString()}</div>
+                <div className="text-2xl font-bold tabular-nums">{avgActiveUsers.toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">{t("avgActiveUsers")}</div>
               </div>
             </div>

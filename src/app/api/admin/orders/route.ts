@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "orders.update")
+    await requireAdminPermission(request, "orders.edit")
 
     const body = await request.json()
     const { orderId, trackingNumber, status } = body

@@ -15,7 +15,7 @@ const affiliateService = new AffiliateService(prisma)
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "affiliates.update")
+    await requireAdminPermission(request, "affiliates.edit")
 
     const body = await request.json()
     const { code, orderId, userId, orderAmount } = body

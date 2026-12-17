@@ -1,6 +1,6 @@
 /**
  * 修改时间：2026-05-02 18:37:11 +08:00
- * 修改内容：新增库存与批发导入仓储封装，集中导入日志、商品 upsert、SKU 查询和库存预警日志读取。
+ * 修改内容：新增库存与批发导入仓储封装，集中导入日志、商品草稿创建、SKU 查询和库存预警日志读取。
  * 修改模型：gpt-5.5
  */
 import "server-only"
@@ -100,7 +100,7 @@ export function findProductSkus(db: InventoryDbClient, skus: string[]) {
   })
 }
 
-export function upsertImportedProduct(
+export function createImportedDraft(
   db: InventoryDbClient,
   data: {
     id: string
@@ -108,23 +108,11 @@ export function upsertImportedProduct(
     name: string
     description: string
     price: number
-    stock: number
     images: string[]
-    isPublished: boolean
   }
 ) {
-  return db.product.upsert({
-    where: { sku: data.sku },
-    update: {
-      name: data.name,
-      description: data.description,
-      price: data.price,
-      stock: data.stock,
-      images: data.images,
-      isPublished: data.isPublished,
-    },
-    create: data,
-  })
+  // 未建立来源绑定前只允许新建草稿。并发 SKU 冲突由唯一约束拒绝。
+  return db.product.create({ data: { ...data, isPublished: false, stock: 0 } })
 }
 
 export function findStockAlertLogs(

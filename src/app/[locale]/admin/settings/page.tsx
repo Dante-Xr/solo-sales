@@ -1,24 +1,16 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：清理系统设置页未使用的翻译与语言判断变量，推进 M5 lint warnings 收敛。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 系统设置页面 (Task 3.2)
- * ============================================
- * 功能说明：
- *   - 商店基本设置
- *   - 通知设置
- *   - API 配置
- * ============================================
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：适配移动端页头换行、2×2 选项卡网格与单列自适应店铺配置表单。
+ * 修改模型：Gemini
  */
 
 // 2026-04-13: 更新为使用 next-intl 国际化
 
 "use client"
 
-import { useState } from "react"
-import { Settings, Bell, Key, Globe, Save, RefreshCw, Timer } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Settings, Bell, Key, Globe, Save, RefreshCw, Timer, Info } from "lucide-react"
+import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,10 +21,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTranslations, useLocale } from "next-intl"
 import { useRouter, usePathname } from "@/i18n/navigation"
 import { AuthEmailWorkerPanel } from "@/components/admin/AuthEmailWorkerPanel"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
+
+const SETTINGS_PREVIEW_STORAGE_KEY = "solo:admin:settings-preview"
 
 export default function SettingsPage() {
   const t = useTranslations('admin')
   const locale = useLocale()
+  const isZh = locale === "zh"
   const router = useRouter()
   const pathname = usePathname()
 
@@ -57,26 +53,60 @@ export default function SettingsPage() {
 
   // API 设置
   const [apiSettings, setApiSettings] = useState({
-    wholesaler1866Key: "",
     openaiKey: "",
     stripeKey: "",
   })
 
-  // 保存状态
+  // 保存状态 & 当前激活选项卡
+  const [activeTab, setActiveTab] = useState("general")
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  // 保存设置
+  // 从本地预览存储恢复基础与通知配置（API 密钥不落明文存储）
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_PREVIEW_STORAGE_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as {
+        storeSettings?: typeof storeSettings
+        notificationSettings?: typeof notificationSettings
+      }
+      if (parsed.storeSettings) {
+        setStoreSettings((prev) => ({ ...prev, ...parsed.storeSettings }))
+      }
+      if (parsed.notificationSettings) {
+        setNotificationSettings((prev) => ({ ...prev, ...parsed.notificationSettings }))
+      }
+    } catch {
+      // 忽略损坏的本地预览数据
+    }
+  }, [])
+
+  // 保存本地预览设置并给出明确范围反馈
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
 
-    // 模拟保存
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-
-    setSaving(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
+    try {
+      window.localStorage.setItem(
+        SETTINGS_PREVIEW_STORAGE_KEY,
+        JSON.stringify({
+          storeSettings,
+          notificationSettings,
+        })
+      )
+      setSaved(true)
+      toast.success(
+        isZh
+          ? "已保存到本地浏览器预览（API 密钥不落明文存储，服务端配置接入后生效）"
+          : "Saved to local browser preview (API keys are not persisted in plain text)"
+      )
+      setTimeout(() => setSaved(false), 3000)
+    } catch {
+      toast.error(isZh ? "本地保存失败，请检查浏览器存储权限" : "Failed to save local preview")
+    } finally {
+      setSaving(false)
+    }
   }
 
   // 切换语言时只替换 locale，保留当前设置页路径，避免用户离开当前配置上下文。
@@ -85,39 +115,52 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/50 p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* 页面标题 */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Settings className="w-8 h-8 text-primary" />
-            <h1 className="text-2xl font-bold">
-              {t("settings")}
-            </h1>
-          </div>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? (
-              <>
-                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                {t("saving")}
-              </>
-            ) : saved ? (
-              <>
-                <Save className="w-4 h-4 mr-2" />
-                {t("saved")}
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 mr-2" />
-                {t("saveSettings")}
-              </>
-            )}
-          </Button>
+    <div className="max-w-4xl mx-auto space-y-6">
+        <AdminPageHeader
+          icon={Settings}
+          title={t("settings")}
+          actions={
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  {t("saving")}
+                </>
+              ) : saved ? (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  {t("saved")}
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  {t("saveSettings")}
+                </>
+              )}
+            </Button>
+          }
+        />
+
+        {/* 本地预览范围说明横幅 */}
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3.5 text-sm"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <p className="text-foreground/90">
+            {isZh
+              ? "演示预览提示：商店基本设置与通知偏好当前保存在本地浏览器，API 密钥不落明文存储；「任务调度」选项卡已连接真实后端服务。"
+              : "Local preview notice: Store info and notification preferences are stored in your browser. API keys are not stored in plain text. The Scheduler tab is connected to the live backend."}
+          </p>
         </div>
 
         {/* 设置选项卡 */}
-        <Tabs defaultValue="general" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(String(value))}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-2 gap-1 p-1 group-data-horizontal/tabs:h-auto sm:grid-cols-4 sm:group-data-horizontal/tabs:h-9">
             <TabsTrigger value="general" className="flex items-center gap-2">
               <Globe className="w-4 h-4" />
               {t("general")}
@@ -132,7 +175,7 @@ export default function SettingsPage() {
             </TabsTrigger>
             <TabsTrigger value="scheduler" className="flex items-center gap-2">
               <Timer className="w-4 h-4" />
-              任务调度
+              {isZh ? "任务调度" : "Scheduler"}
             </TabsTrigger>
           </TabsList>
 
@@ -146,7 +189,7 @@ export default function SettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="storeName">{t("storeName")}</Label>
                     <Input
@@ -343,15 +386,7 @@ export default function SettingsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="wholesaler1866Key">1866 {t("apiKey")}</Label>
-                  <PasswordInput
-                    id="wholesaler1866Key"
-                    placeholder={t("enter1866ApiKey")}
-                    value={apiSettings.wholesaler1866Key}
-                    onChange={(e) =>
-                      setApiSettings((prev) => ({ ...prev, wholesaler1866Key: e.target.value }))
-                    }
-                  />
+                  <p className="text-sm font-medium">1688</p>
                   <p className="text-xs text-muted-foreground">
                     {t("usedForWholesaleProductImport")}
                   </p>
@@ -395,6 +430,5 @@ export default function SettingsPage() {
           </TabsContent>
         </Tabs>
       </div>
-    </div>
   )
 }

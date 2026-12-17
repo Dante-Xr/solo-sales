@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11",
+  "generated_at": "2026-12-14",
   "versions": [
     {
       "version": "v1.7.0",
@@ -74,8 +74,17 @@
     {
       "version": "v1.8.1",
       "release_status": "planned",
-      "github_milestone": 1,
-      "github_tracking_issue": 1
+      "development_status": "in_progress",
+      "github_milestone": 4,
+      "github_tracking_issue": 1,
+      "evidence": [
+        "docs/changes/v1.8.1/README.md",
+        "docs/changes/v1.8.1/readiness.md",
+        "docs/changes/v1.8.1/10-1688-product-import/spec.md",
+        "docs/changes/v1.8.1/10-1688-product-import/tasks.md",
+        "docs/changes/v1.8.1/9-product-data-realization/spec.md",
+        "docs/changes/v1.8.1/9-product-data-realization/tasks.md"
+      ]
     },
     {
       "version": "v1.9.0",

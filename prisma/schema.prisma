@@ -377,7 +377,7 @@ enum ReportType {
 
 model ImportLog {
   id            String       @id @default(cuid())
-  wholesaler    String // 批发商名称 (如: 1866)
+  wholesaler    String // 批发商名称 (如: 1688)
   status        ImportStatus @default(PENDING) // 导入状态
   totalProducts Int          @default(0) // 总商品数
   successCount  Int          @default(0) // 成功数

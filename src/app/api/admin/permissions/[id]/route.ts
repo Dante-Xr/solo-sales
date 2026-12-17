@@ -34,7 +34,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await requireAdminPermission(request, "permissions.update")
+    const admin = await requireAdminPermission(request, "permissions.edit")
 
     const { id } = await params
     const input = parseUpdatePermissionInput(await request.json())

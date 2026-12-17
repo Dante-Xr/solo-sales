@@ -1,11 +1,11 @@
 /*
- * 修改时间：2026-06-27 16:20:00 +08:00
- * 修改内容：添加统一间距系统和扩展字体层级（6个层级）
- * 修改依据：UI设计师专家建议 - P2优先级
- * 修改模型：AI assistant
+ * 修改时间：2026-12-16 15:30:00 +08:00
+ * 修改内容：启用 @tremor/react 样式扫描与 Recharts 坐标轴主题变量，修复夜间模式下图表文字和柱条回退纯黑的问题。
+ * 修改模型：Gemini
  */
 
 @import "tailwindcss";
+@source "../../node_modules/@tremor/react";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
@@ -34,6 +34,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -46,11 +47,13 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* 品牌与语义色彩 */
+  /* 品牌与语义色彩注册 */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-hover: var(--brand-hover);
   --color-brand-gradient-from: var(--brand-gradient-from);
   --color-brand-gradient-to: var(--brand-gradient-to);
+  --color-accent-hover: var(--accent-hover);
   --color-price: var(--price);
   --color-price-foreground: var(--price-foreground);
   --color-success: var(--success);
@@ -63,20 +66,6 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  /* 品牌与语义色彩注册 */
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-brand-hover: var(--brand-hover);
-  --color-brand-gradient-from: var(--brand-gradient-from);
-  --color-brand-gradient-to: var(--brand-gradient-to);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent-hover: var(--accent-hover);
-  --color-price: var(--price);
-  --color-price-foreground: var(--price-foreground);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-info: var(--info);
 }
 
 :root {
@@ -95,9 +84,6 @@
   --secondary-foreground: #0c1022;
   --muted: #efedea;
   --muted-foreground: #5e6473;
-  --accent: #efedea;
-  --accent-foreground: #0c1022;
-  --destructive: var(--accent);
   --border: #dfddd8;
   --input: #dfddd8;
   --ring: #b8132a;
@@ -127,6 +113,7 @@
   --price: #b8132a;
   --price-foreground: inherit;
   --destructive: #b42318;
+  --destructive-foreground: #ffffff;
   --success: oklch(0.52 0.17 145);
   --warning: oklch(0.6 0.16 75);
   --info: oklch(0.5 0.18 250);
@@ -145,9 +132,6 @@
   --secondary-foreground: #f8f7f5;
   --muted: #242b43;
   --muted-foreground: #c2c8d8;
-  --accent: #242b43;
-  --accent-foreground: #f8f7f5;
-  --destructive: var(--accent);
   --border: #39415a;
   --input: #39415a;
   --ring: #ff7c8f;
@@ -175,6 +159,7 @@
   --price: #ff7c8f;
   --price-foreground: inherit;
   --destructive: #ff7a8a;
+  --destructive-foreground: #0c1022;
   --success: oklch(0.65 0.17 145);
   --warning: oklch(0.7 0.16 75);
   --info: oklch(0.65 0.18 250);
@@ -190,34 +175,28 @@
   html {
     @apply font-sans;
   }
+  /* 统一图表坐标轴文字与网格线主题色，避免夜间模式下 SVG 默认回退纯黑 */
+  .recharts-cartesian-axis-tick-value,
+  .recharts-text {
+    fill: var(--muted-foreground) !important;
+  }
+  .recharts-cartesian-grid line {
+    stroke: var(--border) !important;
+  }
 }
 
-/* M6.1: 移动端触控区域优化 */
+/* M6.1: 移动端触控区域优化（仅针对显式交互控件类与表单输入，避免撑坏行内链接与微型徽章） */
 @media (max-width: 768px) {
-  /* 移动端可交互元素最小触控区域 44x44px */
-  button,
-  [role="button"],
+  .touch-target,
   input:not([type="checkbox"]):not([type="radio"]),
   select,
-  textarea,
-  a,
-  label {
+  textarea {
     min-height: 44px;
-    min-width: 44px;
   }
 
   /* 表格行触控区域 */
   tr {
     min-height: 56px;
-  }
-
-  /* 按钮特别优化 */
-  .btn,
-  [class*="button"],
-  button {
-    min-height: 44px;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
   }
 
   /* 移动端列表项触控反馈 */
@@ -226,7 +205,7 @@
     touch-action: manipulation;
   }
 
-  /* 禁用双击缩放，允许手势操作 */
+  /* 禁用双击缩放，防止 iOS 输入框自动放大 */
   input,
   select,
   textarea {
@@ -314,17 +293,8 @@
   display: flex !important;
 }
 
-/* 覆盖 md: 响应式样式，强制使用移动端值 */
-[data-viewport="mobile"] .md\:flex {
-  display: flex !important;
-}
-[data-viewport="mobile"] .md\:grid {
-  display: grid !important;
-}
-
 /* 覆盖 grid-cols 响应式 */
 [data-viewport="mobile"] .md\:grid-cols-2,
-[data-viewport="mobile"] .lg\:grid-cols-3,
 [data-viewport="mobile"] .lg\:grid-cols-4 {
   grid-template-columns: repeat(2, 1fr) !important;
 }
@@ -392,15 +362,11 @@
 }
 
 /* 触控区域优化 - 在 mobile viewport 模式下也生效 */
-[data-viewport="mobile"] button,
-[data-viewport="mobile"] [role="button"],
+[data-viewport="mobile"] .touch-target,
 [data-viewport="mobile"] input:not([type="checkbox"]):not([type="radio"]),
 [data-viewport="mobile"] select,
-[data-viewport="mobile"] textarea,
-[data-viewport="mobile"] a,
-[data-viewport="mobile"] label {
+[data-viewport="mobile"] textarea {
   min-height: 44px;
-  min-width: 44px;
 }
 
 [data-viewport="mobile"] input,

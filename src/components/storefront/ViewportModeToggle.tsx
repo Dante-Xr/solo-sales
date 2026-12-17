@@ -1,4 +1,8 @@
 /**
+ * 修改时间：2026-12-16 17:40:00 +08:00
+ * 修改内容：补充视口模式切换按钮的 aria-label 无障碍属性。
+ * 修改模型：Gemini
+ *
  * ============================================
  * 视口模式切换组件 (Phase 5 页面模式切换)
  * ============================================
@@ -23,12 +27,16 @@ export function ViewportModeToggle() {
   const t = useTranslations("viewport")
   const { mode, toggleMode } = useViewportModeStore()
 
+  const label = mode === "desktop" ? t("switchToMobile") : t("switchToDesktop")
+
   return (
     <Button
+      type="button"
       variant="ghost"
       size="icon"
       onClick={toggleMode}
-      title={mode === "desktop" ? t("switchToMobile") : t("switchToDesktop")}
+      title={label}
+      aria-label={label}
     >
       {mode === "mobile" ? (
         <Monitor className="w-5 h-5 text-foreground" />

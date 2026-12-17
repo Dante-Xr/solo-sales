@@ -1,19 +1,7 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：用 AdminUser/Role 分页类型替代用户管理页 any，并清理未使用回调。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 管理员用户管理页面 (Phase 5 管理后台重构)
- * ============================================
- * 功能说明：
- *   - 用户列表展示
- *   - 创建/编辑用户
- *   - 启用/禁用用户
- *   - 删除用户
- *   - 使用 Refine useList hook
- * ============================================
- * 2026-04-13: 集成 Refine useList hook
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：为页头增加窄屏换行并为权限表外层增加横向滚动容器，适配移动端视口。
+ * 修改模型：Gemini
  */
 
 "use client"
@@ -52,6 +40,9 @@ import {
 } from "@/components/ui/select"
 import { useTranslations, useLocale } from "next-intl"
 import { toast } from "sonner"
+import { AdminTableState } from "@/components/admin/AdminTableState"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
+import { unwrapListData, unwrapTotalCount } from "@/lib/refine-data-provider"
 
 interface Role {
   id: string
@@ -97,7 +88,7 @@ export default function UsersPage() {
   const [searchKeyword, setSearchKeyword] = useState("")
   const [pagination, setPagination] = useState<PaginationState>({ page: 1, pageSize: 20, total: 0, totalPages: 0 })
 
-  const { query: { data: usersData, isLoading: loading, refetch: refetchUsers } } = useList({
+  const { query: { data: usersData, isLoading: loading, isError, refetch: refetchUsers } } = useList({
     resource: "users",
     pagination: {
       currentPage: pagination.page,
@@ -108,6 +99,25 @@ export default function UsersPage() {
     ],
   })
 
+  const [currentAdminId, setCurrentAdminId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetch("/api/admin/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((result) => {
+        if (active && result?.success && result.data?.id) {
+          setCurrentAdminId(String(result.data.id))
+        }
+      })
+      .catch(() => {
+        // 测试或离线场景忽略当前用户信息拉取失败
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const { query: { data: rolesData } } = useList({
     resource: "roles",
     pagination: {
@@ -116,28 +126,35 @@ export default function UsersPage() {
     },
   })
 
-  const users = useMemo<AdminUser[]>(() => {
-    const raw = usersData?.data as ListPayload<AdminUser> | undefined
-    // 后台用户接口返回分页对象，统一从 list 字段收窄为 AdminUser[]。
-    return raw?.list || []
-  }, [usersData])
+  const users = useMemo<AdminUser[]>(
+    () => unwrapListData<AdminUser>(usersData?.data),
+    [usersData]
+  )
 
-  const roles = useMemo<Role[]>(() => {
-    const raw = rolesData?.data as Role[] | ListPayload<Role> | undefined
-    const list = Array.isArray(raw) ? raw : (raw?.list || [])
-    return list.map((role) => ({
-      id: role.id,
-      name: role.name,
-      label: role.label,
-    }))
-  }, [rolesData])
+  const roles = useMemo<Role[]>(
+    () =>
+      unwrapListData<Role>(rolesData?.data).map((role) => ({
+        id: role.id,
+        name: role.name,
+        label: role.label,
+      })),
+    [rolesData]
+  )
 
   useEffect(() => {
-    if (usersData?.total !== undefined) {
-      const raw = usersData?.data as ListPayload<AdminUser> | undefined
-      if (raw?.pagination) {
-        setPagination(raw.pagination)
-      }
+    const raw = usersData?.data as AdminUser[] | ListPayload<AdminUser> | undefined
+    const rawPagination = !Array.isArray(raw) ? raw?.pagination : undefined
+    if (rawPagination) {
+      setPagination(rawPagination)
+      return
+    }
+    const total = unwrapTotalCount(usersData, -1)
+    if (total >= 0) {
+      setPagination((prev) => ({
+        ...prev,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / prev.pageSize)),
+      }))
     }
   }, [usersData])
 
@@ -146,6 +163,7 @@ export default function UsersPage() {
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null)
   const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null)
   const [formData, setFormData] = useState<UserFormData>({ username: "", email: "", password: "", roleId: "" })
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [formLoading, setFormLoading] = useState(false)
   const [switchLoading, setSwitchLoading] = useState<string | null>(null)
   const [activationOperationId, setActivationOperationId] = useState<string | null>(null)
@@ -157,6 +175,7 @@ export default function UsersPage() {
   const handleOpenCreateDialog = () => {
     setEditingUser(null)
     setFormData({ username: "", email: "", password: "", roleId: roles[0]?.id || "" })
+    setFormErrors({})
     setActivationOperationId(null)
     setActivationOtp("")
     setDialogOpen(true)
@@ -170,6 +189,7 @@ export default function UsersPage() {
       password: "",
       roleId: user.role.id,
     })
+    setFormErrors({})
     setDialogOpen(true)
   }
 
@@ -212,8 +232,28 @@ export default function UsersPage() {
     }
   }
 
+  const validateUserForm = (): boolean => {
+    const nextErrors: Record<string, string> = {}
+    if (!formData.username.trim()) {
+      nextErrors.username = isZh ? "请输入用户名" : "Username is required"
+    }
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      nextErrors.email = isZh ? "请输入有效的邮箱地址" : "Valid email is required"
+    }
+    if (!editingUser && (!formData.password || formData.password.length < 6)) {
+      nextErrors.password = isZh ? "密码长度至少为 6 位" : "Password must be at least 6 characters"
+    } else if (editingUser && formData.password && formData.password.length < 6) {
+      nextErrors.password = isZh ? "新密码长度至少为 6 位" : "New password must be at least 6 characters"
+    }
+    if (!formData.roleId) {
+      nextErrors.roleId = isZh ? "请选择管理员角色" : "Please select a role"
+    }
+    setFormErrors(nextErrors)
+    return Object.keys(nextErrors).length === 0
+  }
+
   const handleSubmit = async () => {
-    if (!formData.username || !formData.email || (!editingUser && !formData.password) || !formData.roleId) {
+    if (!validateUserForm()) {
       return
     }
 
@@ -222,9 +262,9 @@ export default function UsersPage() {
       const url = editingUser ? `/api/admin/users/${editingUser.id}` : "/api/admin/users/activation/request"
       const method = editingUser ? "PATCH" : "POST"
       const body: Record<string, string> = {
-        username: formData.username,
-        email: formData.email,
-        roleId: formData.roleId,
+        username: formData.username.trim(),
+        email: formData.email.trim(),
+        roleId: formData.roleId!,
       }
       if (formData.password) {
         body.password = formData.password
@@ -242,12 +282,14 @@ export default function UsersPage() {
         toast.success(isZh ? "确认验证码已发送到您的邮箱" : "Confirmation code sent to your email")
       } else if (result.success) {
         setDialogOpen(false)
+        toast.success(isZh ? "管理员信息已更新" : "Administrator updated")
         refetchUsers()
       } else {
         toast.error(result.error || (isZh ? "操作失败" : "Operation failed"))
       }
     } catch (error: unknown) {
       console.error("保存用户失败:", error)
+      toast.error(isZh ? "网络异常，保存用户失败" : "Network error while saving user")
     } finally {
       setFormLoading(false)
     }
@@ -265,6 +307,10 @@ export default function UsersPage() {
   }
 
   const handleToggleActive = async (user: AdminUser) => {
+    if (currentAdminId && user.id === currentAdminId) {
+      toast.warning(isZh ? "不能停用当前登录的管理员账号" : "Cannot deactivate your own account")
+      return
+    }
     setSwitchLoading(user.id)
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
@@ -275,10 +321,18 @@ export default function UsersPage() {
       const result = await response.json()
 
       if (result.success) {
+        toast.success(
+          !user.isActive
+            ? isZh ? `已启用管理员 ${user.username}` : `Activated ${user.username}`
+            : isZh ? `已停用管理员 ${user.username}` : `Deactivated ${user.username}`
+        )
         refetchUsers()
+      } else {
+        toast.error(result.error || (isZh ? "更新状态失败" : "Failed to update status"))
       }
     } catch (error: unknown) {
       console.error("更新用户状态失败:", error)
+      toast.error(isZh ? "网络异常，更新状态失败" : "Network error while updating status")
     } finally {
       setSwitchLoading(null)
     }
@@ -286,6 +340,10 @@ export default function UsersPage() {
 
   const handleDelete = async () => {
     if (!deletingUser) return
+    if (currentAdminId && deletingUser.id === currentAdminId) {
+      toast.warning(isZh ? "不能删除当前登录的管理员账号" : "Cannot delete your own account")
+      return
+    }
 
     setFormLoading(true)
     try {
@@ -297,12 +355,14 @@ export default function UsersPage() {
       if (result.success) {
         setDeleteDialogOpen(false)
         setDeletingUser(null)
+        toast.success(isZh ? "管理员已删除" : "Administrator deleted")
         refetchUsers()
       } else {
         toast.error(result.error || (isZh ? "删除失败" : "Delete failed"))
       }
     } catch (error: unknown) {
       console.error("删除用户失败:", error)
+      toast.error(isZh ? "网络异常，删除用户失败" : "Network error while deleting user")
     } finally {
       setFormLoading(false)
     }
@@ -314,25 +374,23 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/50 p-6">
+    <>
       <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Users className="w-8 h-8 text-primary" />
-            <h1 className="text-2xl font-bold">
-              {t("userManagement")}
-            </h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">
-              {isZh ? "共" : "Total"} {pagination.total} {isZh ? "位用户" : "users"}
-            </span>
-            <Button onClick={handleOpenCreateDialog} className="flex items-center gap-2">
-              <UserPlus className="w-4 h-4" />
-              {t("createUser")}
-            </Button>
-          </div>
-        </div>
+        <AdminPageHeader
+          icon={Users}
+          title={t("userManagement")}
+          actions={
+            <>
+              <span className="text-sm text-muted-foreground">
+                {isZh ? "共" : "Total"} {pagination.total} {isZh ? "位用户" : "users"}
+              </span>
+              <Button onClick={handleOpenCreateDialog} className="flex items-center gap-2">
+                <UserPlus className="w-4 h-4" />
+                {t("createUser")}
+              </Button>
+            </>
+          }
+        />
 
         <Card>
           <CardContent className="pt-6">
@@ -353,15 +411,14 @@ export default function UsersPage() {
             <CardTitle>{t("userList")}</CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t("loading")}
-              </div>
-            ) : users.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t("noData")}
-              </div>
-            ) : (
+            <AdminTableState
+              loading={loading}
+              error={isError}
+              isEmpty={users.length === 0}
+              emptyMessage={t("noData")}
+              onRetry={() => void refetchUsers()}
+            >
+              <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -375,9 +432,18 @@ export default function UsersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users.map((user) => (
+                  {users.map((user) => {
+                    const isSelf = Boolean(currentAdminId && user.id === currentAdminId)
+                    return (
                     <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.username}</TableCell>
+                      <TableCell className="font-medium">
+                        {user.username}
+                        {isSelf && (
+                          <Badge variant="outline" className="ml-2 text-[10px]">
+                            {isZh ? "当前登录" : "You"}
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>
                         <Badge variant="outline">{user.role.label}</Badge>
@@ -389,6 +455,8 @@ export default function UsersPage() {
                           ) : (
                             <Switch
                               checked={user.isActive}
+                              disabled={isSelf}
+                              aria-label={isZh ? `切换 ${user.username} 启用状态` : `Toggle ${user.username} status`}
                               onCheckedChange={() => handleToggleActive(user)}
                             />
                           )}
@@ -410,6 +478,7 @@ export default function UsersPage() {
                             size="icon"
                             onClick={() => handleOpenEditDialog(user)}
                             title={isZh ? "编辑管理员" : "Edit administrator"}
+                            aria-label={isZh ? `编辑管理员 ${user.username}` : `Edit ${user.username}`}
                           >
                             <Pencil className="w-4 h-4" />
                           </Button>
@@ -418,23 +487,29 @@ export default function UsersPage() {
                             size="icon"
                             onClick={() => handleOpenDelegatedReset(user)}
                             title={isZh ? "委派密码重置" : "Delegated password reset"}
+                            aria-label={isZh ? `委派重置 ${user.username} 密码` : `Delegated reset for ${user.username}`}
                           >
                             <KeyRound className="w-4 h-4" />
                           </Button> : null}
                           <Button
                             variant="ghost"
                             size="icon"
+                            disabled={isSelf}
                             onClick={() => handleOpenDeleteDialog(user)}
+                            title={isSelf ? (isZh ? "不可删除当前登录管理员" : "Cannot delete yourself") : (isZh ? "删除管理员" : "Delete administrator")}
+                            aria-label={isZh ? `删除管理员 ${user.username}` : `Delete ${user.username}`}
                           >
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    )
+                  })}
                 </TableBody>
               </Table>
-            )}
+              </div>
+            </AdminTableState>
           </CardContent>
         </Card>
       </div>
@@ -453,41 +528,67 @@ export default function UsersPage() {
             <div className="space-y-2"><Label htmlFor="activation-otp">{isZh ? "确认验证码" : "Confirmation code"}</Label><Input id="activation-otp" inputMode="numeric" maxLength={6} value={activationOtp} onChange={(event) => setActivationOtp(event.target.value.replace(/\D/g, ""))} /></div>
           </div> : <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="username">{t("username")}</Label>
+              <Label htmlFor="username">{t("username")} *</Label>
               <Input
                 id="username"
                 value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, username: e.target.value })
+                  if (formErrors.username) setFormErrors((prev) => ({ ...prev, username: "" }))
+                }}
                 placeholder={t("enterUsername")}
               />
+              {formErrors.username && (
+                <p className="text-xs text-destructive">{formErrors.username}</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">{t("email")}</Label>
+              <Label htmlFor="email">{t("email")} *</Label>
               <Input
                 id="email"
                 type="email"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, email: e.target.value })
+                  if (formErrors.email) setFormErrors((prev) => ({ ...prev, email: "" }))
+                }}
                 placeholder={t("enterEmail")}
               />
+              {formErrors.email && (
+                <p className="text-xs text-destructive">{formErrors.email}</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">
-                {t("password")}
+                {t("password")} {!editingUser && "*"}
                 {editingUser && <span className="text-xs text-muted-foreground ml-1">({isZh ? "留空则不修改" : "Leave empty to keep unchanged"})</span>}
               </Label>
               <PasswordInput
                 id="password"
                 value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, password: e.target.value })
+                  if (formErrors.password) setFormErrors((prev) => ({ ...prev, password: "" }))
+                }}
                 placeholder={editingUser ? t("enterNewPassword") : t("enterPassword")}
               />
+              {formErrors.password && (
+                <p className="text-xs text-destructive">{formErrors.password}</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="role">{t("role")}</Label>
-              <Select value={formData.roleId} onValueChange={(value) => setFormData({ ...formData, roleId: value })}>
+              <Label htmlFor="role">{t("role")} *</Label>
+              <Select
+                value={formData.roleId}
+                onValueChange={(value) => {
+                  setFormData({ ...formData, roleId: value })
+                  if (formErrors.roleId) setFormErrors((prev) => ({ ...prev, roleId: "" }))
+                }}
+              >
                 <SelectTrigger>
-                  <SelectValue placeholder={t("selectRole")} />
+                  <SelectValue placeholder={t("selectRole")}>
+                    {roles.find((role) => role.id === formData.roleId)?.label || t("selectRole")}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
@@ -497,6 +598,9 @@ export default function UsersPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {formErrors.roleId && (
+                <p className="text-xs text-destructive">{formErrors.roleId}</p>
+              )}
             </div>
           </div>}
           <DialogFooter>
@@ -557,6 +661,6 @@ export default function UsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

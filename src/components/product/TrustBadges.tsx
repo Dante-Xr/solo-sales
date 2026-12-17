@@ -10,10 +10,16 @@
  * ============================================
  */
 
+/**
+ * 修改时间：2026-12-17 09:12:00 +08:00
+ * 修改内容：将服务保障气泡改造为 auto-rows-fr 等宽等高响应式网格，统一 4 个气泡尺寸并在各类视口缩放下保持对齐不乱。
+ * 修改模型：Gemini
+ */
 "use client"
 
 import { ShieldCheck, Truck, RotateCcw, Lock, Globe } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
+import { useLocale } from "next-intl"
 
 interface TrustBadge {
   icon: React.ReactNode
@@ -23,34 +29,36 @@ interface TrustBadge {
 }
 
 /**
- * 默认信任徽章列表
+ * 默认信任徽章列表（与首页/FAQ 口径统一）
  */
-const defaultBadges: TrustBadge[] = [
-  {
-    icon: <ShieldCheck size={24} />,
-    title: "安全支付",
-    description: "SSL 加密，保障交易安全",
-    color: "green",
-  },
-  {
-    icon: <Truck size={24} />,
-    title: "全球配送",
-    description: "7-14 个工作日送达",
-    color: "blue",
-  },
-  {
-    icon: <RotateCcw size={24} />,
-    title: "30天退换",
-    description: "无理由退换货",
-    color: "purple",
-  },
-  {
-    icon: <Lock size={24} />,
-    title: "数据保护",
-    description: "GDPR 合规，您的隐私安全",
-    color: "orange",
-  },
-]
+function getDefaultBadges(isZh: boolean): TrustBadge[] {
+  return [
+    {
+      icon: <ShieldCheck size={24} />,
+      title: isZh ? "安全支付" : "Secure Payment",
+      description: isZh ? "SSL 加密，保障交易安全" : "SSL encrypted checkout",
+      color: "green",
+    },
+    {
+      icon: <Truck size={24} />,
+      title: isZh ? "快速配送" : "Fast Shipping",
+      description: isZh ? "国内3-5天 / 国际7-14工作日" : "3-5 domestic / 7-14 intl days",
+      color: "blue",
+    },
+    {
+      icon: <RotateCcw size={24} />,
+      title: isZh ? "7天无理由退货" : "7-Day Returns",
+      description: isZh ? "原包装完好即可退换" : "Hassle-free returns within 7 days",
+      color: "purple",
+    },
+    {
+      icon: <Lock size={24} />,
+      title: isZh ? "数据保护" : "Privacy Protection",
+      description: isZh ? "GDPR 合规，您的隐私安全" : "GDPR compliant data security",
+      color: "orange",
+    },
+  ]
+}
 
 /**
  * 信任徽章颜色映射
@@ -78,22 +86,25 @@ interface TrustBadgesProps {
  * 信任徽章组件
  */
 export function TrustBadges({
-  badges = defaultBadges,
+  badges,
   variant = "grid",
   className = "",
 }: TrustBadgesProps) {
+  const locale = useLocale()
+  const resolvedBadges = badges ?? getDefaultBadges(locale === "zh")
+
   if (variant === "row") {
     return (
-      <div className={`flex flex-wrap justify-center gap-4 ${className}`}>
-        {badges.map((badge, index) => (
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 auto-rows-fr gap-3 ${className}`}>
+        {resolvedBadges.map((badge, index) => (
           <div
             key={index}
-            className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${colorStyles[badge.color]}`}
+            className={`flex h-full min-h-[60px] items-center gap-2.5 px-3.5 py-2.5 rounded-xl border ${colorStyles[badge.color]}`}
           >
-            {badge.icon}
-            <div>
-              <p className="text-sm font-medium">{badge.title}</p>
-              <p className="text-xs opacity-80">{badge.description}</p>
+            <div className="shrink-0">{badge.icon}</div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-snug">{badge.title}</p>
+              <p className="text-xs opacity-80 leading-snug mt-0.5">{badge.description}</p>
             </div>
           </div>
         ))}
@@ -104,7 +115,7 @@ export function TrustBadges({
   if (variant === "compact") {
     return (
       <div className={`flex flex-wrap gap-2 ${className}`}>
-        {badges.map((badge, index) => (
+        {resolvedBadges.map((badge, index) => (
           <div
             key={index}
             className={`inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs ${colorStyles[badge.color]}`}
@@ -120,7 +131,7 @@ export function TrustBadges({
   // 默认 grid 模式 - 移动端横向滚动，PC端网格
   return (
     <div className={`flex overflow-x-auto gap-3 md:grid md:grid-cols-4 pb-2 md:pb-0 snap-x snap-mandatory scrollbar-hide ${className}`}>
-      {badges.map((badge, index) => (
+      {resolvedBadges.map((badge, index) => (
         <div
           key={index}
           className={`flex flex-col items-center text-center p-4 rounded-lg border min-w-[140px] md:min-w-0 snap-start shrink-0 md:shrink ${colorStyles[badge.color]}`}
@@ -144,6 +155,7 @@ export function PaymentMethods({
   showLabels?: boolean
   className?: string
 }) {
+  const locale = useLocale()
   const payments = [
     { name: "Visa", icon: "💳" },
     { name: "Mastercard", icon: "💳" },
@@ -155,7 +167,9 @@ export function PaymentMethods({
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       {showLabels && (
-        <span className="text-xs text-muted-foreground">安全支付:</span>
+        <span className="text-xs text-muted-foreground">
+          {locale === "zh" ? "安全支付:" : "Secure Payment:"}
+        </span>
       )}
       {payments.map((payment, index) => (
         <div
@@ -173,13 +187,19 @@ export function PaymentMethods({
  * 安全认证徽章组件
  */
 export function SecurityBadge({ className = "" }: { className?: string }) {
+  const locale = useLocale()
+  const isZh = locale === "zh"
   return (
-    <div className={`flex items-center gap-2 text-sm text-muted-foreground ${className}`}>
-      <ShieldCheck size={16} className="text-success" />
-      <span>受 SSL 加密保护</span>
-      <span>•</span>
-      <Globe size={16} className="text-brand" />
-      <span>符合 GDPR 标准</span>
+    <div className={`flex flex-wrap items-center gap-2 text-sm text-muted-foreground ${className}`}>
+      <span className="inline-flex items-center gap-1.5">
+        <ShieldCheck size={16} className="shrink-0 text-success" />
+        <span>{isZh ? "受 SSL 加密保护" : "SSL Encrypted"}</span>
+      </span>
+      <span aria-hidden="true">•</span>
+      <span className="inline-flex items-center gap-1.5">
+        <Globe size={16} className="shrink-0 text-brand" />
+        <span>{isZh ? "符合 GDPR 标准" : "GDPR Compliant"}</span>
+      </span>
     </div>
   )
 }
@@ -194,25 +214,30 @@ export function TrustBar({
   showPayment?: boolean
   className?: string
 }) {
+  const locale = useLocale()
+  const resolvedBadges = getDefaultBadges(locale === "zh")
+
   return (
     <Card className={className}>
-      <CardContent className="p-3 md:p-4">
+      <CardContent className="@container p-3 md:p-4">
         <div className="space-y-3 md:space-y-4">
-          {/* 信任徽章 - 移动端grid，PC端row */}
-          <div className="grid grid-cols-2 md:hidden gap-2">
-            {defaultBadges.map((badge, index) => (
+          {/* 服务保障标识：基于容器宽度的 auto-rows-fr 等宽等高网格，4 个气泡始终尺寸一致 */}
+          <div
+            data-testid="trust-badges-grid"
+            className="grid grid-cols-1 @[340px]:grid-cols-2 auto-rows-fr gap-2.5 sm:gap-3"
+          >
+            {resolvedBadges.map((badge, index) => (
               <div
                 key={index}
-                className={`flex flex-col items-center text-center p-2 rounded-xl border ${colorStyles[badge.color]}`}
+                className={`flex h-full min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2.5 ${colorStyles[badge.color]}`}
               >
-                <div className="mb-1 scale-75">{badge.icon}</div>
-                <p className="text-xs font-semibold">{badge.title}</p>
-                <p className="text-[10px] opacity-80 mt-0.5">{badge.description}</p>
+                <div className="shrink-0">{badge.icon}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs sm:text-sm font-semibold leading-snug">{badge.title}</p>
+                  <p className="text-[11px] sm:text-xs opacity-80 leading-snug mt-0.5">{badge.description}</p>
+                </div>
               </div>
             ))}
-          </div>
-          <div className="hidden md:block">
-            <TrustBadges variant="row" />
           </div>
 
           {/* 分隔线 */}
@@ -220,13 +245,13 @@ export function TrustBar({
 
           {/* 支付方式 */}
           {showPayment && (
-            <div className="pt-2 md:pt-4">
+            <div className="pt-1 md:pt-2">
               <PaymentMethods showLabels />
             </div>
           )}
 
           {/* 安全认证 */}
-          <div className="pt-2 md:pt-4 border-t">
+          <div className="pt-2 md:pt-3 border-t">
             <SecurityBadge />
           </div>
         </div>

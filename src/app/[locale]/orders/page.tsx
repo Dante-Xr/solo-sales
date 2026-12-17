@@ -1,3 +1,8 @@
+/**
+ * 修改时间：2026-12-16 16:48:00 +08:00
+ * 修改内容：修复 useSession 初始化阶段 isPending 为 true 时误判未登录并重定向回首页的问题。
+ * 修改模型：Gemini
+ */
 "use client"
 
 import { useEffect } from "react"
@@ -58,10 +63,11 @@ export default function OrdersPage() {
   }
 
   useEffect(() => {
-    if (!session) {
+    // 等待会话状态加载完成后再判断未登录跳转，避免首帧 isPending 时被踢回首页
+    if (!isPending && !session) {
       router.push("/")
     }
-  }, [session, router])
+  }, [isPending, session, router])
 
   if (isPending || isLoading) {
     return (

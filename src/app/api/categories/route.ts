@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "categories.update")
+    await requireAdminPermission(request, "categories.edit")
     const body = await request.json()
     const { id, ...updateData } = body
 

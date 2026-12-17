@@ -1,31 +1,19 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：清理客服会话页未使用 hook，并用 Conversation 类型替代消息列表 any。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 客服会话页面 (Phase 5 管理后台重构)
- * ============================================
- * 功能说明：
- *   - 客服消息列表展示
- *   - 消息搜索和筛选
- *   - 简易聊天界面
- *   - 使用 Refine useList hook 获取消息
- *   - 使用 Refine useCustom hook 发送消息
- * ============================================
- * 2026-04-13: 集成 Refine useList/useCustom hook
- * 2026-04-13 23:30: 迁移到 Refine 数据获取方案
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：实现客服面板移动端单栏主从切换（选中会话后展示聊天区并提供返回列表按钮），消除 390px 窄屏挤压溢出。
+ * 修改模型：Gemini
  */
 
 "use client"
 
 import { useState, useRef } from "react"
 import { useList } from "@refinedev/core"
-import { MessageSquare, Search, Send, User, Bot, RefreshCw } from "lucide-react"
+import { MessageSquare, Search, Send, User, Bot, RefreshCw, Info, FlaskConical, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { useTranslations, useLocale } from "next-intl"
+import { toast } from "sonner"
 
 interface ChatMessage {
   id: string
@@ -41,20 +29,20 @@ interface ChatMessage {
 }
 
 interface Conversation {
-  oderId: string
-  oderName: string
-  oderEmail: string | null
+  customerId: string
+  customerName: string
+  customerEmail: string | null
   lastMessage: string
   lastMessageTime: string
   unreadCount: number
   messages: ChatMessage[]
 }
 
-const FALLBACK_CONVERSATIONS: Conversation[] = [
+const DEMO_CONVERSATIONS: Conversation[] = [
   {
-    oderId: "user_1",
-    oderName: "TikTok User 1",
-    oderEmail: "user1@tiktok.com",
+    customerId: "demo_user_1",
+    customerName: "Demo Customer 1",
+    customerEmail: "demo1@example.com",
     lastMessage: "请问这个商品什么时候发货？",
     lastMessageTime: "2026-07-14T08:00:00.000Z",
     unreadCount: 2,
@@ -65,11 +53,11 @@ const FALLBACK_CONVERSATIONS: Conversation[] = [
         isFromAdmin: false,
         isRead: true,
         createdAt: "2026-07-14T07:00:00.000Z",
-        user: { id: "user_1", name: "TikTok User 1", email: "user1@tiktok.com" },
+        user: { id: "demo_user_1", name: "Demo Customer 1", email: "demo1@example.com" },
       },
       {
         id: "msg_2",
-        content: "您好，您的订单已发货，预计3-5天到达",
+        content: "您好，您的订单已发货，预计 3-5 天到达",
         isFromAdmin: true,
         isRead: true,
         createdAt: "2026-07-14T07:30:00.000Z",
@@ -81,14 +69,14 @@ const FALLBACK_CONVERSATIONS: Conversation[] = [
         isFromAdmin: false,
         isRead: false,
         createdAt: "2026-07-14T08:00:00.000Z",
-        user: { id: "user_1", name: "TikTok User 1", email: "user1@tiktok.com" },
+        user: { id: "demo_user_1", name: "Demo Customer 1", email: "demo1@example.com" },
       },
     ],
   },
   {
-    oderId: "user_2",
-    oderName: "TikTok User 2",
-    oderEmail: "user2@tiktok.com",
+    customerId: "demo_user_2",
+    customerName: "Demo Customer 2",
+    customerEmail: "demo2@example.com",
     lastMessage: "谢谢您的帮助",
     lastMessageTime: "2026-07-14T06:00:00.000Z",
     unreadCount: 0,
@@ -99,7 +87,7 @@ const FALLBACK_CONVERSATIONS: Conversation[] = [
         isFromAdmin: false,
         isRead: true,
         createdAt: "2026-07-13T08:00:00.000Z",
-        user: { id: "user_2", name: "TikTok User 2", email: "user2@tiktok.com" },
+        user: { id: "demo_user_2", name: "Demo Customer 2", email: "demo2@example.com" },
       },
       {
         id: "msg_5",
@@ -115,65 +103,136 @@ const FALLBACK_CONVERSATIONS: Conversation[] = [
         isFromAdmin: false,
         isRead: true,
         createdAt: "2026-07-14T06:00:00.000Z",
-        user: { id: "user_2", name: "TikTok User 2", email: "user2@tiktok.com" },
+        user: { id: "demo_user_2", name: "Demo Customer 2", email: "demo2@example.com" },
       },
     ],
   },
 ]
 
-export default function ChatPage() {
-  const t = useTranslations('admin.chat')
-  const locale = useLocale()
+function createDemoReplyMessage(content: string, seq: number): ChatMessage {
+  return {
+    id: `demo_msg_${seq}`,
+    content,
+    isFromAdmin: true,
+    isRead: true,
+    createdAt: new Date().toISOString(),
+    user: { id: "admin", name: "Admin", email: null },
+  }
+}
 
-  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
+/** 兼容后端可能返回的旧字段名（oderId/oderName）并标准化为 Conversation */
+function normalizeConversation(raw: Record<string, unknown>): Conversation {
+  return {
+    customerId: String(raw.customerId ?? raw.oderId ?? raw.id ?? ""),
+    customerName: String(raw.customerName ?? raw.oderName ?? "Customer"),
+    customerEmail: raw.customerEmail
+      ? String(raw.customerEmail)
+      : raw.oderEmail
+        ? String(raw.oderEmail)
+        : null,
+    lastMessage: String(raw.lastMessage ?? ""),
+    lastMessageTime: String(raw.lastMessageTime ?? new Date().toISOString()),
+    unreadCount: Number(raw.unreadCount ?? 0),
+    messages: Array.isArray(raw.messages) ? (raw.messages as ChatMessage[]) : [],
+  }
+}
+
+export default function ChatPage() {
+  const t = useTranslations("admin.chatPage")
+  const locale = useLocale()
+  const isZh = locale === "zh"
+
+  const [demoMode, setDemoMode] = useState(false)
+  const [demoConversations, setDemoConversations] = useState<Conversation[]>(DEMO_CONVERSATIONS)
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [searchKeyword, setSearchKeyword] = useState("")
   const [newMessage, setNewMessage] = useState("")
   const [sending, setSending] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const demoMsgSeqRef = useRef(0)
 
   const { query: { data: messagesData, isLoading: loading, refetch } } = useList({
     resource: "messages",
     pagination: { currentPage: 1, pageSize: 100 },
     queryOptions: {
       enabled: true,
+      retry: false,
     },
   })
 
-  const conversations: Conversation[] = Array.isArray(messagesData?.data) && messagesData.data.length > 0
-    ? messagesData.data as Conversation[]
-    : FALLBACK_CONVERSATIONS
+  const realConversations: Conversation[] = Array.isArray(messagesData?.data)
+    ? (messagesData.data as Record<string, unknown>[]).map(normalizeConversation)
+    : []
+
+  const isDemoActive = demoMode && realConversations.length === 0
+  const conversations = isDemoActive ? demoConversations : realConversations
+  const selectedConversation =
+    conversations.find((c) => c.customerId === selectedConversationId) || null
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth" })
+  }
+
+  const handleEnableDemoMode = () => {
+    setDemoMode(true)
+    setSelectedConversationId(DEMO_CONVERSATIONS[0]?.customerId || null)
   }
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || !selectedConversation || sending) return
+    const trimmed = newMessage.trim()
+    if (!trimmed || !selectedConversation || sending) return
 
     setSending(true)
-
     try {
-      const newMsg: ChatMessage = {
-        id: `msg_${Date.now()}`,
-        content: newMessage,
-        isFromAdmin: true,
-        isRead: true,
-        createdAt: new Date().toISOString(),
-        user: { id: "admin", name: "Admin", email: null },
+      if (isDemoActive) {
+        demoMsgSeqRef.current += 1
+        const demoMsg = createDemoReplyMessage(trimmed, demoMsgSeqRef.current)
+
+        setDemoConversations((prev) =>
+          prev.map((conv) =>
+            conv.customerId === selectedConversation.customerId
+              ? {
+                  ...conv,
+                  lastMessage: trimmed,
+                  lastMessageTime: demoMsg.createdAt,
+                  messages: [...conv.messages, demoMsg],
+                }
+              : conv
+          )
+        )
+        setNewMessage("")
+        toast.info(
+          isZh
+            ? "当前为本地演示模式，消息仅在本地预览，未发送给真实顾客"
+            : "Demo mode: message is only previewed locally and not sent to a real customer"
+        )
+        scrollToBottom()
+        return
       }
 
-      setSelectedConversation((prev) =>
-        prev
-          ? {
-              ...prev,
-              lastMessage: newMessage,
-              lastMessageTime: new Date().toISOString(),
-              messages: [...prev.messages, newMsg],
-            }
-          : null
-      )
+      const response = await fetch("/api/admin/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: selectedConversation.customerId,
+          content: trimmed,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+
       setNewMessage("")
+      toast.success(isZh ? "消息已发送" : "Message sent")
+      void refetch()
       scrollToBottom()
+    } catch {
+      toast.error(
+        isZh
+          ? "发送失败：后端人工客服回复接口暂未就绪"
+          : "Failed to send: live agent reply API is unavailable"
+      )
     } finally {
       setSending(false)
     }
@@ -184,40 +243,76 @@ export default function ChatPage() {
     const now = new Date()
     const diff = now.getTime() - date.getTime()
 
-    if (diff < 60000) return locale === "zh" ? "刚刚" : "Just now"
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}${locale === "zh" ? "分钟前" : "m ago"}`
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}${locale === "zh" ? "小时前" : "h ago"}`
-    return date.toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US")
+    if (diff < 60000) return isZh ? "刚刚" : "Just now"
+    if (diff < 3600000) return `${Math.floor(diff / 60000)}${isZh ? "分钟前" : "m ago"}`
+    if (diff < 86400000) return `${Math.floor(diff / 3600000)}${isZh ? "小时前" : "h ago"}`
+    return date.toLocaleDateString(isZh ? "zh-CN" : "en-US")
   }
 
   const filteredConversations = conversations.filter((conv) => {
     if (!searchKeyword) return true
+    const keyword = searchKeyword.toLowerCase()
     return (
-      conv.oderName.toLowerCase().includes(searchKeyword.toLowerCase()) ||
-      conv.oderEmail?.toLowerCase().includes(searchKeyword.toLowerCase()) ||
-      conv.lastMessage.toLowerCase().includes(searchKeyword.toLowerCase())
+      conv.customerName.toLowerCase().includes(keyword) ||
+      conv.customerEmail?.toLowerCase().includes(keyword) ||
+      conv.lastMessage.toLowerCase().includes(keyword)
     )
   })
 
   return (
-    <div className="min-h-screen bg-muted/50">
-      <div className="flex h-[calc(100vh-140px)]">
-        {/* 会话列表 */}
-        <div className="w-80 border-r bg-card flex flex-col">
-          <div className="p-4 border-b">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold flex items-center gap-2">
-                <MessageSquare className="w-5 h-5" />
-                {t('pageTitle')}
+    <div className="space-y-4">
+      {isDemoActive && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm"
+        >
+          <div className="flex items-center gap-2 text-foreground/90">
+            <Info className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            <span>
+              {isZh
+                ? "当前为本地演示模式：展示示例会话，发送的回复不会触达真实顾客。"
+                : "Local demo mode: showing sample conversations. Replies will not be delivered to real customers."}
+            </span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDemoMode(false)
+              setSelectedConversationId(null)
+            }}
+          >
+            {isZh ? "退出演示模式" : "Exit Demo"}
+          </Button>
+        </div>
+      )}
+
+      <div className="flex h-[calc(100dvh-160px)] min-h-[480px] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        {/* 会话列表：桌面端固定左栏，移动端选中会话后收起 */}
+        <div
+          className={`w-full flex-col border-border bg-card md:flex md:w-80 md:shrink-0 md:border-r ${
+            selectedConversation ? "hidden" : "flex"
+          }`}
+        >
+          <div className="border-b p-4">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-lg font-bold">
+                <MessageSquare className="h-5 w-5" />
+                {t("pageTitle")}
               </h2>
-              <Button variant="ghost" size="icon" onClick={() => refetch()}>
-                <RefreshCw className="w-4 h-4" />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => refetch()}
+                aria-label={isZh ? "刷新会话" : "Refresh conversations"}
+              >
+                <RefreshCw className="h-4 w-4" />
               </Button>
             </div>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder={t('searchPlaceholder')}
+                placeholder={t("searchPlaceholder")}
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
                 className="pl-10"
@@ -227,66 +322,95 @@ export default function ChatPage() {
 
           <div className="flex-1 overflow-y-auto">
             {loading ? (
-              <div className="p-4 text-center text-muted-foreground">
-                {t('loading')}
+              <div className="p-4 text-center text-sm text-muted-foreground">
+                {t("loading")}
               </div>
             ) : filteredConversations.length === 0 ? (
-              <div className="p-4 text-center text-muted-foreground">
-                {t('noMessages')}
+              <div className="flex flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
+                <MessageSquare className="h-10 w-10 opacity-30" />
+                <p className="text-sm">{t("noMessages")}</p>
+                {!isDemoActive && realConversations.length === 0 && (
+                  <Button type="button" variant="outline" size="sm" onClick={handleEnableDemoMode}>
+                    <FlaskConical className="mr-1.5 h-4 w-4" />
+                    {isZh ? "加载演示会话" : "Load Demo Conversations"}
+                  </Button>
+                )}
               </div>
             ) : (
               filteredConversations.map((conv) => (
-                <div
-                  key={conv.oderId}
-                  className={`p-4 border-b cursor-pointer hover:bg-muted/50 transition-colors ${
-                    selectedConversation?.oderId === conv.oderId ? "bg-muted" : ""
+                <button
+                  type="button"
+                  key={conv.customerId}
+                  className={`block w-full cursor-pointer border-b p-4 text-left transition-colors hover:bg-muted/50 ${
+                    selectedConversation?.customerId === conv.customerId ? "bg-muted" : ""
                   }`}
-                  onClick={() => setSelectedConversation(conv)}
+                  onClick={() => setSelectedConversationId(conv.customerId)}
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <User className="w-5 h-5 text-primary" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                      <User className="h-5 w-5 text-primary" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium truncate">{conv.oderName}</span>
-                        <span className="text-xs text-muted-foreground">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">{conv.customerName}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
                           {formatTime(conv.lastMessageTime)}
                         </span>
                       </div>
-                      <p className="text-sm text-muted-foreground truncate">{conv.lastMessage}</p>
+                      <p className="truncate text-sm text-muted-foreground">{conv.lastMessage}</p>
                     </div>
                     {conv.unreadCount > 0 && (
-                      <Badge className="bg-destructive text-white dark:text-[#0c1022]">{conv.unreadCount}</Badge>
+                      <Badge className="bg-destructive text-white dark:text-[#0c1022]">
+                        {conv.unreadCount}
+                      </Badge>
                     )}
                   </div>
-                </div>
+                </button>
               ))
             )}
           </div>
         </div>
 
-        {/* 聊天区域 */}
-        <div className="flex-1 flex flex-col bg-background">
+        {/* 聊天区域：移动端未选中会话时隐藏，选中后全宽展示并提供返回按钮 */}
+        <div
+          className={`min-w-0 flex-1 flex-col bg-background md:flex ${
+            selectedConversation ? "flex" : "hidden"
+          }`}
+        >
           {selectedConversation ? (
             <>
-              {/* 聊天头部 */}
-              <div className="p-4 border-b bg-card">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <User className="w-5 h-5 text-primary" />
-                  </div>
-                  <div>
-                    <div className="font-medium">{selectedConversation.oderName}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {selectedConversation.oderEmail}
+              <div className="border-b bg-card p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="shrink-0 md:hidden"
+                      onClick={() => setSelectedConversationId(null)}
+                      aria-label={isZh ? "返回会话列表" : "Back to conversations"}
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </Button>
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                      <User className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{selectedConversation.customerName}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {selectedConversation.customerEmail}
+                      </div>
                     </div>
                   </div>
+                  {isDemoActive && (
+                    <Badge variant="outline" className="border-warning/50 text-warning">
+                      {isZh ? "演示会话" : "Demo"}
+                    </Badge>
+                  )}
                 </div>
               </div>
 
-              {/* 消息列表 */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="flex-1 space-y-4 overflow-y-auto p-4">
                 {selectedConversation.messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -299,20 +423,14 @@ export default function ChatPage() {
                           : "bg-muted"
                       }`}
                     >
-                      <div className="flex items-center gap-2 mb-1">
-                        {msg.isFromAdmin ? (
-                          <Bot className="w-4 h-4" />
-                        ) : (
-                          <User className="w-4 h-4" />
-                        )}
+                      <div className="mb-1 flex items-center gap-2">
+                        {msg.isFromAdmin ? <Bot className="h-4 w-4" /> : <User className="h-4 w-4" />}
                         <span className="text-xs opacity-70">
-                          {msg.isFromAdmin
-                            ? t('support')
-                            : selectedConversation.oderName}
+                          {msg.isFromAdmin ? t("support") : selectedConversation.customerName}
                         </span>
                       </div>
                       <p className="text-sm">{msg.content}</p>
-                      <div className="text-xs opacity-70 mt-1 text-right">
+                      <div className="mt-1 text-right text-xs opacity-70">
                         {formatTime(msg.createdAt)}
                       </div>
                     </div>
@@ -321,27 +439,30 @@ export default function ChatPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* 输入框 */}
-              <div className="p-4 border-t bg-card">
+              <div className="border-t bg-card p-4">
                 <div className="flex gap-2">
                   <Input
-                    placeholder={t('messagePlaceholder')}
+                    placeholder={t("messagePlaceholder")}
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
+                    onKeyDown={(e) => e.key === "Enter" && void handleSendMessage()}
                     disabled={sending}
                   />
-                  <Button onClick={handleSendMessage} disabled={sending || !newMessage.trim()}>
-                    <Send className="w-4 h-4" />
+                  <Button
+                    onClick={() => void handleSendMessage()}
+                    disabled={sending || !newMessage.trim()}
+                    aria-label={isZh ? "发送消息" : "Send message"}
+                  >
+                    <Send className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-center text-muted-foreground">
+            <div className="flex flex-1 items-center justify-center text-muted-foreground">
               <div className="text-center">
-                <MessageSquare className="w-16 h-16 mx-auto mb-4 opacity-20" />
-                <p>{t('selectConversation')}</p>
+                <MessageSquare className="mx-auto mb-4 h-16 w-16 opacity-20" />
+                <p>{t("selectConversation")}</p>
               </div>
             </div>
           )}

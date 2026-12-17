@@ -1,20 +1,27 @@
+/**
+ * 修改时间：2026-12-14 17:10:00 +08:00
+ * 修改内容：全面替换语义化主题 Token，移除工程版本号，完善中英文双语快捷回复与底栏避让。
+ * 修改模型：Gemini
+ */
+
 "use client"
 
 /**
  * ============================================
- * RAG 智能客服组件 (v0.6.0)
+ * 智能导购与客服助手组件
  * ============================================
  * 功能：
  *   - 多轮对话支持
- *   - 意图识别显示
- *   - 快捷回复建议
- *   - 满意度评价
- *   - 消息持久化
+ *   - 中英文双语快捷回复建议
+ *   - 满意度评价与历史清除
+ *   - 适配亮/暗双主题与移动端底栏避让
  * ============================================
  */
 
 import { useState, useRef, useEffect, useCallback } from "react"
-import { Intent, RAGResult } from "@/lib/rag/types"
+import { MessageCircle, Send, Sparkles, Trash2, X } from "lucide-react"
+import type { Intent, RAGResult } from "@/lib/rag/types"
+import { cn } from "@/lib/utils"
 
 interface ChatMessage {
   id: string
@@ -32,39 +39,88 @@ interface EnhancedChatbotProps {
   userEmail?: string
   locale?: "zh" | "en"
   position?: "bottom-right" | "bottom-left"
-  primaryColor?: string
   onEscalate?: (sessionId: string) => void
   onSessionEnd?: (sessionId: string, rating?: string) => void
 }
 
 const DEFAULT_MESSAGES = {
   welcome: {
-    zh: "👋 您好！我是智能客服小助手。请问有什么可以帮您？",
-    en: "👋 Hello! I'm your smart customer service assistant. How can I help you today?"
+    zh: "您好！我是 AI 导购助手，可以帮您挑选商品、解答规格与物流问题，请问有什么可以帮您？",
+    en: "Hello! I'm your AI shopping assistant. Ask me about products, sizing, shipping, or orders.",
   },
-  thinking: {
-    zh: "🤔 正在思考回复...",
-    en: "🤔 Thinking..."
+  headerTitle: {
+    zh: "AI 导购助手",
+    en: "AI Shopping Assistant",
+  },
+  headerSubtitle: {
+    zh: "在线咨询 · 秒级响应",
+    en: "Online · Instant reply",
+  },
+  openLabel: {
+    zh: "打开 AI 导购助手",
+    en: "Open AI shopping assistant",
+  },
+  closeLabel: {
+    zh: "关闭 AI 导购助手",
+    en: "Close AI shopping assistant",
+  },
+  clearLabel: {
+    zh: "清除对话记录",
+    en: "Clear conversation",
+  },
+  placeholder: {
+    zh: "输入您的问题...",
+    en: "Type your message...",
+  },
+  sendLabel: {
+    zh: "发送消息",
+    en: "Send message",
   },
   error: {
-    zh: "抱歉，服务出现问题。请稍后重试。",
-    en: "Sorry, something went wrong. Please try again later."
+    zh: "抱歉，服务暂时不可用，请稍后重试。",
+    en: "Sorry, something went wrong. Please try again later.",
   },
   satisfaction: {
     zh: "您对这次服务满意吗？",
-    en: "Are you satisfied with this service?"
-  }
+    en: "Are you satisfied with this service?",
+  },
+} as const
+
+const SUGGESTED_RESPONSES: Record<"zh" | "en", Record<Intent, string[]>> = {
+  zh: {
+    product_inquiry: ["查看热销商品", "商品价格与优惠", "新品推荐"],
+    order_status: ["我的订单状态", "发货时间", "物流查询"],
+    return_refund: ["退货政策", "退款进度", "换货流程"],
+    shipping_info: ["配送范围", "运费说明", "免邮门槛"],
+    payment_issue: ["支持哪些支付方式", "优惠券使用", "结账问题"],
+    complaint: ["联系人工客服", "意见反馈"],
+    general: ["热销推荐", "运费与配送", "退换货政策"],
+    unknown: ["热销推荐", "运费与配送", "退换货政策"],
+  },
+  en: {
+    product_inquiry: ["Best sellers", "Pricing & deals", "New arrivals"],
+    order_status: ["Order status", "Dispatch time", "Track package"],
+    return_refund: ["Return policy", "Refund progress", "Exchange guide"],
+    shipping_info: ["Shipping coverage", "Shipping fee", "Free shipping"],
+    payment_issue: ["Payment methods", "Apply coupon", "Checkout help"],
+    complaint: ["Contact support", "Submit feedback"],
+    general: ["Popular picks", "Shipping info", "Return policy"],
+    unknown: ["Popular picks", "Shipping info", "Return policy"],
+  },
 }
 
+/**
+ * 智能导购浮窗组件
+ * @description 统一使用全站语义化主题 Token，适配深色模式与移动端底部导航避让
+ */
 export default function EnhancedChatbot({
   sessionId,
   userId,
   userEmail,
   locale = "zh",
   position = "bottom-right",
-  primaryColor = "#4F46E5",
   onEscalate,
-  onSessionEnd
+  onSessionEnd,
 }: EnhancedChatbotProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -79,7 +135,7 @@ export default function EnhancedChatbot({
   const t = DEFAULT_MESSAGES
 
   const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth" })
   }, [])
 
   const nextMessageId = (prefix: "user" | "assistant" | "error") => {
@@ -96,14 +152,27 @@ export default function EnhancedChatbot({
 
   useEffect(() => {
     if (isOpen && messages.length === 0) {
-      setMessages([{
-        id: "welcome",
-        role: "assistant",
-        content: t.welcome[locale],
-        timestamp: new Date()
-      }])
+      setMessages([
+        {
+          id: "welcome",
+          role: "assistant",
+          content: t.welcome[locale],
+          timestamp: new Date(),
+        },
+      ])
     }
-  }, [isOpen, locale, t.welcome])
+  }, [isOpen, locale, messages.length, t.welcome])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isOpen])
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || isLoading) return
@@ -112,10 +181,10 @@ export default function EnhancedChatbot({
       id: nextMessageId("user"),
       role: "user",
       content: content.trim(),
-      timestamp: new Date()
+      timestamp: new Date(),
     }
 
-    setMessages(prev => [...prev, userMessage])
+    setMessages((prev) => [...prev, userMessage])
     setInputValue("")
     setIsLoading(true)
 
@@ -127,8 +196,8 @@ export default function EnhancedChatbot({
           sessionId,
           message: content.trim(),
           userId,
-          userEmail
-        })
+          userEmail,
+        }),
       })
 
       const data = await response.json()
@@ -143,10 +212,10 @@ export default function EnhancedChatbot({
           intent: ragResponse.intent,
           confidence: ragResponse.confidence,
           sources: ragResponse.sources,
-          timestamp: new Date()
+          timestamp: new Date(),
         }
 
-        setMessages(prev => [...prev, assistantMessage])
+        setMessages((prev) => [...prev, assistantMessage])
         setLastIntent(ragResponse.intent)
 
         if (ragResponse.requiresHuman) {
@@ -164,9 +233,9 @@ export default function EnhancedChatbot({
         id: nextMessageId("error"),
         role: "assistant",
         content: t.error[locale],
-        timestamp: new Date()
+        timestamp: new Date(),
       }
-      setMessages(prev => [...prev, errorMessage])
+      setMessages((prev) => [...prev, errorMessage])
     } finally {
       setIsLoading(false)
     }
@@ -180,8 +249,8 @@ export default function EnhancedChatbot({
         body: JSON.stringify({
           sessionId,
           rating,
-          comment: ""
-        })
+          comment: "",
+        }),
       })
 
       setShowSatisfaction(false)
@@ -194,126 +263,119 @@ export default function EnhancedChatbot({
   const clearHistory = async () => {
     try {
       await fetch(`/api/chat/feedback?sessionId=${sessionId}`, {
-        method: "DELETE"
+        method: "DELETE",
       })
-      setMessages([{
-        id: "welcome",
-        role: "assistant",
-        content: t.welcome[locale],
-        timestamp: new Date()
-      }])
+      setMessages([
+        {
+          id: "welcome",
+          role: "assistant",
+          content: t.welcome[locale],
+          timestamp: new Date(),
+        },
+      ])
+      setLastIntent(null)
     } catch (error: unknown) {
       console.error("Failed to clear history:", error)
     }
   }
 
   const getSuggestedResponses = (): string[] => {
-    if (!lastIntent) return []
-
-    const suggestions: Record<Intent, string[]> = {
-      product_inquiry: ["查看商品列表", "商品价格", "新品推荐"],
-      order_status: ["我的订单", "发货时间", "物流查询"],
-      return_refund: ["退货政策", "退款进度", "换货流程"],
-      shipping_info: ["配送范围", "运费说明", "发货时间"],
-      payment_issue: ["支付方式", "优惠券使用", "价格优惠"],
-      complaint: ["联系客服", "投诉建议", "意见反馈"],
-      general: ["常见问题", "使用帮助", "联系客服"],
-      unknown: ["常见问题", "使用帮助", "联系客服"]
-    }
-
-    return suggestions[lastIntent] || suggestions.unknown
+    const intentKey: Intent = lastIntent || "general"
+    return SUGGESTED_RESPONSES[locale][intentKey] || SUGGESTED_RESPONSES[locale].unknown
   }
 
   const formatTime = (date: Date) => {
     return new Date(date).toLocaleTimeString(locale === "zh" ? "zh-CN" : "en-US", {
       hour: "2-digit",
-      minute: "2-digit"
+      minute: "2-digit",
     })
   }
 
+  const isRight = position === "bottom-right"
+
   return (
     <>
-      {/* 聊天按钮 */}
+      {/* 悬浮唤醒按钮 */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed z-50 w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 hover:scale-110"
-        style={{
-          backgroundColor: primaryColor,
-          bottom: position === "bottom-right" ? "1.5rem" : "1.5rem",
-          right: position === "bottom-right" ? "1.5rem" : "auto",
-          left: position === "bottom-left" ? "1.5rem" : "auto"
-        }}
+        aria-label={isOpen ? t.closeLabel[locale] : t.openLabel[locale]}
+        aria-expanded={isOpen}
+        className={cn(
+          "fixed bottom-20 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-brand text-brand-foreground shadow-xl transition-all duration-200 hover:scale-105 hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:bottom-5 md:h-12 md:w-12",
+          isRight ? "right-4 md:right-5" : "left-4 md:left-5"
+        )}
       >
         {isOpen ? (
-          <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <X className="h-6 w-6" aria-hidden="true" />
         ) : (
-          <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-          </svg>
+          <MessageCircle className="h-6 w-6" aria-hidden="true" />
         )}
       </button>
 
-      {/* 聊天窗口 */}
+      {/* 对话面板 */}
       {isOpen && (
         <div
-          className="fixed z-40 w-96 max-w-[calc(100vw-2rem)] h-[32rem] max-h-[calc(100vh-8rem)] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-          style={{
-            bottom: "5.5rem",
-            right: position === "bottom-right" ? "1.5rem" : "auto",
-            left: position === "bottom-left" ? "1.5rem" : "auto"
-          }}
+          role="dialog"
+          aria-label={t.headerTitle[locale]}
+          className={cn(
+            "fixed bottom-36 z-50 flex h-[30rem] max-h-[calc(100vh-10rem)] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl md:bottom-24 md:h-[32rem]",
+            isRight ? "right-4 md:right-6" : "left-4 md:left-6"
+          )}
         >
-          {/* 头部 */}
-          <div
-            className="px-4 py-3 flex items-center justify-between text-white"
-            style={{ backgroundColor: primaryColor }}
-          >
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
+          {/* 头部（深色模式下使用深色表面色避免纯白反色刺眼） */}
+          <div className="flex items-center justify-between border-b border-border/20 bg-brand px-4 py-3 text-brand-foreground dark:border-border dark:bg-secondary dark:text-foreground">
+            <div className="flex items-center gap-2.5">
+              <div className="grid size-8 place-items-center rounded-full border border-white/20 bg-white/15 dark:border-border dark:bg-muted">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <div className="font-semibold">智能客服</div>
-                <div className="text-xs opacity-80">v0.6.0 · RAG powered</div>
+                <div className="text-sm font-semibold">{t.headerTitle[locale]}</div>
+                <div className="text-[11px] opacity-80">{t.headerSubtitle[locale]}</div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={clearHistory}
-                className="p-1.5 rounded-full hover:bg-white/20 transition-colors"
-                title={locale === "zh" ? "清除历史" : "Clear history"}
+                className="min-h-0 min-w-0 rounded-full p-1.5 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                title={t.clearLabel[locale]}
+                aria-label={t.clearLabel[locale]}
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="min-h-0 min-w-0 rounded-full p-1.5 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                aria-label={t.closeLabel[locale]}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
           {/* 消息列表 */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+          <div className="flex-1 space-y-4 overflow-y-auto bg-muted/40 p-4">
             {messages.map((message) => (
               <div
                 key={message.id}
                 className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-2 ${
+                  className={cn(
+                    "max-w-[82%] rounded-2xl px-4 py-2.5 shadow-xs",
                     message.role === "user"
-                      ? "text-white rounded-br-sm"
-                      : "bg-white text-gray-800 rounded-bl-sm shadow-sm"
-                  }`}
-                  style={message.role === "user" ? { backgroundColor: primaryColor } : {}}
+                      ? "rounded-br-sm bg-brand text-brand-foreground"
+                      : "rounded-bl-sm border border-border bg-card text-card-foreground"
+                  )}
                 >
-                  <div className="text-sm whitespace-pre-wrap">{message.content}</div>
+                  <div className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</div>
                   <div
-                    className={`text-xs mt-1 ${
-                      message.role === "user" ? "text-white/60" : "text-gray-400"
-                    }`}
+                    className={cn(
+                      "mt-1 text-[11px] tabular-nums",
+                      message.role === "user" ? "text-brand-foreground/70" : "text-muted-foreground"
+                    )}
                   >
                     {formatTime(message.timestamp)}
                   </div>
@@ -323,11 +385,11 @@ export default function EnhancedChatbot({
 
             {isLoading && (
               <div className="flex justify-start">
-                <div className="bg-white rounded-2xl rounded-bl-sm shadow-sm px-4 py-3">
+                <div className="rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 shadow-xs">
                   <div className="flex items-center gap-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                    <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/60" style={{ animationDelay: "0ms" }} />
+                    <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/60" style={{ animationDelay: "150ms" }} />
+                    <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/60" style={{ animationDelay: "300ms" }} />
                   </div>
                 </div>
               </div>
@@ -335,18 +397,22 @@ export default function EnhancedChatbot({
 
             {showSatisfaction && (
               <div className="flex justify-start">
-                <div className="bg-white rounded-2xl rounded-bl-sm shadow-sm px-4 py-3">
-                  <div className="text-sm text-gray-600 mb-2">{t.satisfaction[locale]}</div>
+                <div className="rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 shadow-xs">
+                  <div className="mb-2 text-xs text-muted-foreground">{t.satisfaction[locale]}</div>
                   <div className="flex gap-2">
                     {(["satisfied", "neutral", "dissatisfied"] as const).map((rating) => (
                       <button
                         key={rating}
+                        type="button"
                         onClick={() => submitFeedback(rating)}
-                        className="px-3 py-1.5 rounded-full text-sm transition-colors"
-                        style={{
-                          backgroundColor: rating === "satisfied" ? "#10B981" : rating === "neutral" ? "#F59E0B" : "#EF4444",
-                          color: "white"
-                        }}
+                        className={cn(
+                          "min-h-0 min-w-0 rounded-full px-3 py-1 text-sm text-white transition-opacity hover:opacity-90",
+                          rating === "satisfied"
+                            ? "bg-success"
+                            : rating === "neutral"
+                              ? "bg-warning"
+                              : "bg-destructive"
+                        )}
                       >
                         {rating === "satisfied" ? "👍" : rating === "neutral" ? "😐" : "👎"}
                       </button>
@@ -359,15 +425,16 @@ export default function EnhancedChatbot({
             <div ref={messagesEndRef} />
           </div>
 
-          {/* 快捷回复 */}
-          {messages.length > 1 && !isLoading && (
-            <div className="px-4 py-2 border-t bg-white">
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {getSuggestedResponses().map((suggestion, index) => (
+          {/* 快捷回复建议 */}
+          {!isLoading && (
+            <div className="border-t border-border bg-card px-3 py-2">
+              <div className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                {getSuggestedResponses().map((suggestion) => (
                   <button
-                    key={index}
+                    key={suggestion}
+                    type="button"
                     onClick={() => sendMessage(suggestion)}
-                    className="px-3 py-1 text-xs rounded-full border border-gray-200 hover:border-gray-400 hover:bg-gray-50 transition-colors whitespace-nowrap"
+                    className="min-h-0 shrink-0 whitespace-nowrap rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:border-brand/50 hover:bg-muted"
                   >
                     {suggestion}
                   </button>
@@ -377,32 +444,30 @@ export default function EnhancedChatbot({
           )}
 
           {/* 输入框 */}
-          <div className="p-4 border-t bg-white">
+          <div className="border-t border-border bg-card p-3">
             <form
               onSubmit={(e) => {
                 e.preventDefault()
                 sendMessage(inputValue)
               }}
-              className="flex gap-2"
+              className="flex items-center gap-2"
             >
               <input
                 ref={inputRef}
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                placeholder={locale === "zh" ? "输入您的问题..." : "Type your message..."}
-                className="flex-1 px-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:border-gray-400 text-sm"
+                placeholder={t.placeholder[locale]}
+                className="flex-1 rounded-full border border-input bg-background px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
                 disabled={isLoading}
               />
               <button
                 type="submit"
                 disabled={!inputValue.trim() || isLoading}
-                className="w-10 h-10 rounded-full flex items-center justify-center transition-colors disabled:opacity-50"
-                style={{ backgroundColor: primaryColor }}
+                aria-label={t.sendLabel[locale]}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
               >
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
+                <Send className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
           </div>

@@ -1,8 +1,10 @@
 /**
- * 修改时间：2026-05-02 19:00:54 +08:00
- * 修改内容：适配标准 API 响应模型，统一 Refine DataProvider 的成功解包、错误解析和列表分页 total 计算。
- * 修改模型：gpt-5.5
- *
+ * 修改时间：2026-12-16 16:05:00 +08:00
+ * 修改内容：抽离导出 unwrapListData 与 unwrapTotalCount 共用列表解包工具，消除后台页面重复数组/分页解析逻辑。
+ * 修改模型：Gemini
+ */
+
+/**
  * ============================================
  * Refine 数据提供者 (Phase 5 管理后台重构)
  * ============================================
@@ -22,6 +24,7 @@ const API_URL = "/api/admin"
 const RESOURCE_API_PATHS: Record<string, string> = {
   products: "/api/products",
   categories: "/api/categories",
+  customers: "/api/customers",
   knowledge: "/api/knowledge",
   "knowledge-categories": "/api/knowledge/categories",
   "import-logs": "/api/import/logs",
@@ -29,6 +32,11 @@ const RESOURCE_API_PATHS: Record<string, string> = {
 
 function getResourceUrl(resource: string): string {
   return RESOURCE_API_PATHS[resource] ?? `${API_URL}/${resource}`
+}
+
+// 读操作使用受权后台接口，写操作沿用原有独立权限校验。
+function getReadUrl(resource: string) {
+  return resource === "products" ? "/api/admin/products" : getResourceUrl(resource)
 }
 
 interface StandardApiResponse<T = unknown> {
@@ -137,7 +145,7 @@ const getList: NonNullable<DataProvider["getList"]> = async ({
     })
   }
 
-  const result = await fetchApi<ListPayload | unknown[]>(`${getResourceUrl(resource)}?${params.toString()}`)
+  const result = await fetchApi<ListPayload | unknown[]>(`${getReadUrl(resource)}?${params.toString()}`)
   const normalized = normalizeListPayload(result)
 
   return {
@@ -147,7 +155,11 @@ const getList: NonNullable<DataProvider["getList"]> = async ({
 }
 
 const getOne: NonNullable<DataProvider["getOne"]> = async ({ resource, id }) => {
-  const result = await fetchApi(`${getResourceUrl(resource)}/${id}`)
+  const url =
+    resource === "profile" && id === "me"
+      ? getReadUrl(resource)
+      : `${getReadUrl(resource)}/${id}`
+  const result = await fetchApi(url)
   return {
     data: result as never,
   }
@@ -223,4 +235,32 @@ export const dataProvider: DataProvider = {
   deleteOne,
   getApiUrl: () => API_URL,
   custom,
+}
+
+/**
+ * 统一解包 Refine useList 返回的数据列表（兼容已解包数组与原始 { list } 分页结构）
+ */
+export function unwrapListData<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[]
+  if (data && typeof data === "object" && "list" in data) {
+    const list = (data as { list?: unknown }).list
+    return Array.isArray(list) ? (list as T[]) : []
+  }
+  return []
+}
+
+/**
+ * 统一提取列表总数，优先使用 Refine DataProvider 计算出的 total
+ */
+export function unwrapTotalCount(
+  result: { data?: unknown; total?: number } | undefined,
+  fallbackLength = 0
+): number {
+  if (typeof result?.total === "number") return result.total
+  const raw = result?.data
+  if (raw && typeof raw === "object" && "pagination" in raw) {
+    const total = (raw as { pagination?: { total?: number } }).pagination?.total
+    if (typeof total === "number") return total
+  }
+  return fallbackLength
 }

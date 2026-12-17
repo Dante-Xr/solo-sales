@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto"
-import nodemailer from "nodemailer"
 import { auth } from "@/lib/auth"
 import { normalizeEmail, RecoveryFailureCode } from "@/lib/auth/recovery-audit"
 import { generateOtp, hashRecoverySecret, verifyRecoverySecret } from "@/lib/auth/recovery-crypto"
@@ -71,10 +70,4 @@ function recoveryHmacSecret() {
 async function reject(input: { ipAddress?: string | null }, email: string, hmacSecret: string, failureCode: RecoveryFailureCode) {
   await recordAccountRecoveryAudit({ db: prisma, event: { scope: "USER_PASSWORD_RESET", result: "REJECTED", failureCode, email, ipAddress: input.ipAddress, hmacSecret } })
   return false
-}
-async function sendOtpEmail(email: string, otp: string) {
-  const port = Number(process.env.SMTP_PORT)
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || ![465, 587].includes(port)) throw new Error("SMTP recovery delivery is not configured")
-  const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, requireTLS: port === 587, tls: { rejectUnauthorized: true }, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } })
-  await transporter.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to: email, subject: "SoloSales 密码重置验证码", text: `您的密码重置验证码是 ${otp}，5 分钟内有效。若非本人操作，请忽略此邮件。` })
 }

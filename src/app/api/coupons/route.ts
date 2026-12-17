@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "coupons.update")
+    await requireAdminPermission(request, "coupons.edit")
 
     // route 只保留管理员权限校验，优惠券字段校验和唯一性检查都交给 service。
     const input = parseCreateCouponInput(await request.json())

@@ -14,7 +14,7 @@ import {
 
 export async function PATCH(request: NextRequest) {
   try {
-    await requireAdminPermission(request, "products.update")
+    await requireAdminPermission(request, "products.edit")
     const input = parseBatchUpdateProductsInput(await request.json())
     const result = await batchUpdateProducts(input)
 

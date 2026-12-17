@@ -1,9 +1,9 @@
 /**
  * ============================================
- * 1866 批发商 - API 客户端实现 (Task 1.7)
+ * 1688 批发商 - API 客户端实现 (Task 1.7)
  * ============================================
  * 功能说明：
- *   - 实现 1866 批发商 API 客户端
+ *   - 实现 1688 商品网关 API 客户端
  *   - 提供商品查询、库存查询等功能
  * ============================================
  */
@@ -12,23 +12,22 @@ import { logger } from "@/lib/logger"
 import { BaseWholesalerClient, WholesalerApiError } from "../client"
 import type { WholesalerConfig, WholesalerProduct, GetProductsParams } from "../types"
 import type {
-  I1866ProductListResponse,
-  I1866StockResponse,
+  I1688ProductListResponse,
+  I1688StockResponse,
 } from "./types"
 
-export { type I1866Product } from "./types"
+export { type I1688Product } from "./types"
 
 /**
- * 1866 API 客户端
- * 用于对接 1866 批发商 API
+ * 1688 商品网关客户端
+ * 用于对接 1688 商品网关 API
  */
-export class I1866Client extends BaseWholesalerClient {
+export class I1688Client extends BaseWholesalerClient {
   constructor(config: WholesalerConfig) {
     // 设置默认值，config 中的值会覆盖默认值
     super({
       ...config,
-      name: config.name || "1866",
-      baseUrl: config.baseUrl || "https://api.1866.com/v1",
+      name: config.name || "1688",
       timeout: config.timeout || 30000,
       retryTimes: config.retryTimes || 3,
     })
@@ -38,7 +37,7 @@ export class I1866Client extends BaseWholesalerClient {
    * 获取批发商名称
    */
   getName(): string {
-    return "1866"
+    return "1688"
   }
 
   /**
@@ -49,7 +48,7 @@ export class I1866Client extends BaseWholesalerClient {
       await this.get<{ status: string }>("/health")
       return true
     } catch (error: unknown) {
-      logger.error("1866 API 连接测试失败", error)
+      logger.error("1688 API 连接测试失败", error)
       return false
     }
   }
@@ -77,7 +76,7 @@ export class I1866Client extends BaseWholesalerClient {
     }
 
     try {
-      const response = await this.get<I1866ProductListResponse>(
+      const response = await this.get<I1688ProductListResponse>(
         "/products",
         requestParams
       )
@@ -103,14 +102,14 @@ export class I1866Client extends BaseWholesalerClient {
               height: product.dimensions.height_cm,
             }
           : undefined,
-        wholesaler: "1866",
+        wholesaler: "1688",
         updatedAt: product.last_update,
       }))
     } catch (error: unknown) {
       if (error instanceof WholesalerApiError) {
         throw error
       }
-      logger.error("获取 1866 商品列表失败", error)
+      logger.error("获取 1688 商品列表失败", error)
       throw new WholesalerApiError("获取商品列表失败", 500, "FETCH_ERROR")
     }
   }
@@ -120,7 +119,7 @@ export class I1866Client extends BaseWholesalerClient {
    */
   async getProductById(id: string): Promise<WholesalerProduct | null> {
     try {
-      const response = await this.get<{ product: I1866ProductListResponse["products"][0] }>(
+      const response = await this.get<{ product: I1688ProductListResponse["products"][0] }>(
         `/products/${id}`
       )
 
@@ -150,7 +149,7 @@ export class I1866Client extends BaseWholesalerClient {
               height: product.dimensions.height_cm,
             }
           : undefined,
-        wholesaler: "1866",
+        wholesaler: "1688",
         updatedAt: product.last_update,
       }
     } catch (error: unknown) {
@@ -160,7 +159,7 @@ export class I1866Client extends BaseWholesalerClient {
         }
         throw error
       }
-      logger.error("获取 1866 商品详情失败", error)
+      logger.error("获取 1688 商品详情失败", error)
       throw new WholesalerApiError("获取商品详情失败", 500, "FETCH_ERROR")
     }
   }
@@ -168,15 +167,15 @@ export class I1866Client extends BaseWholesalerClient {
   /**
    * 获取库存信息
    */
-  async getStock(sku: string): Promise<I1866StockResponse | null> {
+  async getStock(sku: string): Promise<I1688StockResponse | null> {
     try {
-      const response = await this.get<I1866StockResponse>(`/stock/${sku}`)
+      const response = await this.get<I1688StockResponse>(`/stock/${sku}`)
       return response
     } catch (error: unknown) {
       if (error instanceof WholesalerApiError && error.statusCode === 404) {
         return null
       }
-      logger.error("获取 1866 库存失败", error)
+      logger.error("获取 1688 库存失败", error)
       throw new WholesalerApiError("获取库存失败", 500, "FETCH_ERROR")
     }
   }
@@ -184,15 +183,15 @@ export class I1866Client extends BaseWholesalerClient {
   /**
    * 批量获取库存
    */
-  async getBatchStock(skus: string[]): Promise<I1866StockResponse[]> {
+  async getBatchStock(skus: string[]): Promise<I1688StockResponse[]> {
     try {
-      const response = await this.post<{ stock_list: I1866StockResponse[] }>(
+      const response = await this.post<{ stock_list: I1688StockResponse[] }>(
         "/stock/batch",
         { skus }
       )
       return response.stock_list
     } catch (error: unknown) {
-      logger.error("批量获取 1866 库存失败", error)
+      logger.error("批量获取 1688 库存失败", error)
       throw new WholesalerApiError("批量获取库存失败", 500, "FETCH_ERROR")
     }
   }

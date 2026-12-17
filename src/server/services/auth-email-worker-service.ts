@@ -78,6 +78,7 @@ export async function preflightAuthEmailWorker() {
   await prisma.$queryRaw`SELECT 1`
   await redis.ping()
   const transporter = nodemailer.createTransport({
+    localAddress: process.env.SMTP_LOCAL_ADDRESS,
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT),
     secure: Number(process.env.SMTP_PORT) === 465,

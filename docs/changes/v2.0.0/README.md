@@ -15,6 +15,7 @@ github_tracking_issue: https://github.com/Dante-Xr/solo-sales/issues/3
 
 ## 范围
 
+- 使用已审核真实商品在接近生产的环境复验下单、支付、后台核单、发货追踪及下架拒单。核实实际采购渠道、可发往目标地区和售后安排，未核实的商品保持下架。
 - Stripe、支付宝、微信支付成功、失败、通知验签与重复通知幂等验收。
 - 匿名和越权访问后台、订单、知识库和财务接口必须被拒绝。
 - 生产变量、CI、audit、worker、Sentry 和发布资料完成验收。

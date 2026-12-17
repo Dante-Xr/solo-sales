@@ -254,7 +254,7 @@ solo_sales/
 │  │  ├─ marketing/          邮件序列引擎
 │  │  ├─ rag/                RAG 知识库
 │  │  ├─ services/           AbandonedCart / Email / StockAlert
-│  │  ├─ wholesalers/        批发商客户端（含 1866）
+│  │  ├─ wholesalers/        批发商客户端（含 1688 商品网关适配器）
 │  │  ├─ animations.ts       动画配置
 │  │  ├─ api-client.ts       标准响应解包客户端
 │  │  ├─ refine-data-provider.ts
@@ -377,7 +377,8 @@ npm install
 | `STRIPE_PUBLIC_KEY` | Stripe Publishable Key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe Webhook Secret |
 | `ENABLED_PAYMENT_PROVIDERS` | 启用的支付提供商（默认 `stripe,alipay,wechatpay`） |
-| `WHOLESALER_1866_API_KEY` | 1866 批发商 API Key |
+| `WHOLESALER_1688_BASE_URL` | 1688 商品网关 HTTPS 根地址，不含路径。网关须支持 `GET /health` 和 `GET /products`，响应格式见 [网关类型](src/lib/wholesalers/1688/types.ts) |
+| `WHOLESALER_1688_API_KEY` | 服务端通过 `X-API-Key` 发送的网关密钥。网关需自行提供，未实现 1688 开放平台直连，请勿填入平台 App Secret |
 | `AI_CUSTOMER_ENABLED` | AI 客服启用开关（默认 `false`） |
 | `AI_CUSTOMER_BASE_URL` | AI 客服服务地址 |
 | `AI_CUSTOMER_SERVICE_TOKEN` | AI 客服服务 Token |

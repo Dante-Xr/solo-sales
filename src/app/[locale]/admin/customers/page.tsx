@@ -1,18 +1,7 @@
 /**
- * 修改时间：2026-05-02 21:19:13 +08:00
- * 修改内容：用 Customer 列表类型替代客户页 any，并修复详情点击传参为客户 ID。
- * 修改模型：gpt-5.5
- *
- * ============================================
- * 客户管理页面 (Phase 5 管理后台重构)
- * ============================================
- * 功能说明：
- *   - 客户列表展示
- *   - 客户搜索和筛选
- *   - 客户详情查看
- *   - 使用 Refine useList hook
- * ============================================
- * 2026-04-13: 集成 Refine useList hook
+ * 修改时间：2026-12-16 15:45:00 +08:00
+ * 修改内容：优化客户列表页头与列表卡片移动端纵向自适应，避免邮箱与统计信息在窄屏下挤压溢出。
+ * 修改模型：Gemini
  */
 
 "use client"
@@ -26,8 +15,12 @@ import {
   Mail,
   ShoppingBag,
   Calendar,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -37,6 +30,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useTranslations, useLocale } from "next-intl"
+import { AdminTableState } from "@/components/admin/AdminTableState"
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader"
+import { unwrapListData } from "@/lib/refine-data-provider"
 
 interface Customer {
   id: string
@@ -59,20 +55,18 @@ interface CustomerDetail extends Customer {
   }>
 }
 
-interface CustomerListPayload {
-  list?: Customer[]
-}
-
 export default function CustomersPage() {
   const t = useTranslations('admin.customers')
   const locale = useLocale()
 
   const [searchKeyword, setSearchKeyword] = useState("")
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerDetail | null>(null)
+  const [activeCustomerId, setActiveCustomerId] = useState<string | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState<string | null>(null)
   const [detailDialogOpen, setDetailDialogOpen] = useState(false)
 
-  const { query: { data: customersData, isLoading: loading, refetch } } = useList({
+  const { query: { data: customersData, isLoading: loading, isError, refetch } } = useList({
     resource: "customers",
     pagination: { currentPage: 1, pageSize: 100 },
     filters: [
@@ -80,29 +74,39 @@ export default function CustomersPage() {
     ],
   })
 
-  const customers = useMemo<Customer[]>(() => {
-    const raw = customersData?.data as CustomerListPayload | undefined
-    // 客户列表接口返回分页对象，页面只消费 list 中的 Customer[]。
-    return raw?.list || []
-  }, [customersData])
+  const customers = useMemo<Customer[]>(
+    () => unwrapListData<Customer>(customersData?.data),
+    [customersData]
+  )
 
   const handleSearch = () => {
     refetch()
   }
 
   const handleViewDetail = async (id: string) => {
+    setActiveCustomerId(id)
+    setSelectedCustomer(null)
+    setDetailError(null)
     setDetailLoading(true)
     setDetailDialogOpen(true)
 
     try {
       const response = await fetch(`/api/customers/${id}`)
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
       const result = await response.json()
 
-      if (result.success) {
+      if (result.success && result.data) {
         setSelectedCustomer(result.data)
+      } else {
+        throw new Error(result.error || "Failed to load customer detail")
       }
     } catch (error: unknown) {
       console.error("获取客户详情失败:", error)
+      const message = locale === "zh" ? "加载客户详情失败，请重试" : "Failed to load customer details"
+      setDetailError(message)
+      toast.error(message)
     } finally {
       setDetailLoading(false)
     }
@@ -127,20 +131,17 @@ export default function CustomersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/50 p-6">
+    <>
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* 页面标题 */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Users className="w-8 h-8 text-primary" />
-            <h1 className="text-2xl font-bold">
-              {t('pageTitle')}
-            </h1>
-          </div>
-          <div className="text-sm text-muted-foreground">
-            {t('totalCustomers', { count: customers.length })}
-          </div>
-        </div>
+        <AdminPageHeader
+          icon={Users}
+          title={t('pageTitle')}
+          actions={
+            <span className="text-sm text-muted-foreground">
+              {t('totalCustomers', { count: customers.length })}
+            </span>
+          }
+        />
 
         {/* 搜索框 */}
         <Card>
@@ -164,25 +165,23 @@ export default function CustomersPage() {
             <CardTitle>{t('customerList')}</CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('loading')}
-              </div>
-            ) : customers.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('noData')}
-              </div>
-            ) : (
+            <AdminTableState
+              loading={loading}
+              error={isError}
+              isEmpty={customers.length === 0}
+              emptyMessage={t('noData')}
+              onRetry={() => void refetch()}
+            >
               <div className="space-y-4">
                 {customers.map((customer) => (
                   <div
                     key={customer.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+                    className="flex flex-col gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 cursor-pointer sm:flex-row sm:items-center sm:justify-between"
                     onClick={() => handleViewDetail(customer.id)}
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex min-w-0 items-center gap-4">
                       {/* 头像 */}
-                      <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center overflow-hidden">
+                      <div className="w-12 h-12 shrink-0 rounded-full bg-muted flex items-center justify-center overflow-hidden">
                         {customer.image ? (
                           <img
                             src={customer.image}
@@ -195,8 +194,8 @@ export default function CustomersPage() {
                       </div>
 
                       {/* 信息 */}
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className="font-medium">
                             {customer.name || t('noName')}
                           </span>
@@ -204,34 +203,34 @@ export default function CustomersPage() {
                             <Badge variant="outline">{t('admin')}</Badge>
                           )}
                         </div>
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                           {customer.email && (
-                            <span className="flex items-center gap-1">
-                              <Mail className="w-3 h-3" />
+                            <span className="flex items-center gap-1 break-all">
+                              <Mail className="w-3 h-3 shrink-0" />
                               {customer.email}
                             </span>
                           )}
-                          <span className="flex items-center gap-1">
-                            <ShoppingBag className="w-3 h-3" />
+                          <span className="flex items-center gap-1 whitespace-nowrap">
+                            <ShoppingBag className="w-3 h-3 shrink-0" />
                             {customer._count.orders} {t('orders')}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
+                    <div className="flex items-center justify-between gap-4 sm:justify-end">
+                      <div className="sm:text-right">
                         <div className="text-sm text-muted-foreground">
                           {t('joined')}
                         </div>
                         <div className="text-sm">{formatDate(customer.createdAt)}</div>
                       </div>
-                      <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                      <ChevronRight className="w-5 h-5 shrink-0 text-muted-foreground" />
                     </div>
                   </div>
                 ))}
               </div>
-            )}
+            </AdminTableState>
           </CardContent>
         </Card>
       </div>
@@ -246,8 +245,24 @@ export default function CustomersPage() {
           </DialogHeader>
 
           {detailLoading ? (
-            <div className="text-center py-8 text-muted-foreground">
+            <div className="py-8 text-center text-muted-foreground">
               {t('loading')}
+            </div>
+          ) : detailError ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <AlertCircle className="mb-3 h-10 w-10 text-destructive" />
+              <p className="text-sm text-destructive">{detailError}</p>
+              {activeCustomerId && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => void handleViewDetail(activeCustomerId)}
+                >
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  {locale === "zh" ? "重试" : "Retry"}
+                </Button>
+              )}
             </div>
           ) : selectedCustomer ? (
             <div className="space-y-6 py-4">
@@ -357,6 +372,6 @@ export default function CustomersPage() {
           ) : null}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

@@ -15,6 +15,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma"
 import { admin } from "better-auth/plugins"
 import { nextCookies } from "better-auth/next-js"
 import { resolvePublicBaseUrl } from "./env-validator"
+import { verifyCredentialPassword } from "./auth/credential-password"
 import { prisma } from "./prisma"
 
 /**
@@ -35,6 +36,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,
+    password: { verify: verifyCredentialPassword },
     revokeSessionsOnPasswordReset: true,
   },
   session: {

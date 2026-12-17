@@ -29,6 +29,8 @@ import {
   findProductById,
   findProductBySku,
   findProducts,
+  findPublishedProduct,
+  findPublishedProducts,
   updateCategory,
   updateProduct,
   updateProductsPublished,
@@ -202,11 +204,20 @@ function buildProductWhere(query: ListProductsQuery): Prisma.ProductWhereInput {
   return where
 }
 
-export async function listProducts(query: ListProductsQuery) {
+export function listProducts(query: ListProductsQuery) {
+  return queryProducts({ ...query, isPublished: "true" }, "public")
+}
+
+export function listAdminProducts(query: ListProductsQuery) {
+  return queryProducts(query, "admin")
+}
+
+async function queryProducts(query: ListProductsQuery, scope: "public" | "admin") {
   // 缓存键必须完整包含分页和筛选条件，否则不同列表请求可能互相污染结果。
   const effectiveCategoryId = query.categoryId || query.category
   const cacheKey = CACHE_KEYS.PRODUCT_LIST(
     JSON.stringify({
+      scope,
       page: query.page,
       pageSize: query.pageSize,
       keyword: query.keyword,
@@ -228,7 +239,9 @@ export async function listProducts(query: ListProductsQuery) {
   const where = buildProductWhere(query)
 
   const list = await withTransientPrismaRetry("listProducts.findMany", () =>
-    findProducts(prisma, { where, skip, take })
+    scope === "public"
+      ? findPublishedProducts(prisma, { where, skip, take })
+      : findProducts(prisma, { where, skip, take })
   )
   // limit 查询通常用于高频首页/推荐位，不需要精确 count；后台分页没有 limit 时才计算总数。
   const total = query.limit
@@ -258,6 +271,7 @@ async function clearProductCaches() {
   await Promise.all([
     cacheDelPattern("solo:products:list:*"),
     cacheDelPattern("solo:products:featured"),
+    cacheDelPattern("solo:products:storefront:*"),
   ])
 }
 
@@ -287,6 +301,12 @@ export async function createProductFromInput(input: CreateProductInput) {
 }
 
 export async function getProductDetail(id: string) {
+  const product = await findPublishedProduct(prisma, id)
+  if (!product) throw notFound("产品")
+  return product
+}
+
+export async function getAdminProductDetail(id: string) {
   const product = await findProductById(prisma, id)
   if (!product) {
     throw notFound("产品")

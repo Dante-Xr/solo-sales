@@ -1,19 +1,19 @@
 /**
  * ============================================
- * 1866 批发商 - 类型定义 (Task 1.7)
+ * 1688 批发商 - 类型定义 (Task 1.7)
  * ============================================
  * 功能说明：
- *   - 定义 1866 批发商 API 的专用类型
+ *   - 定义 1688 批发商 API 的专用类型
  * ============================================
  */
 
 import type { WholesalerProduct } from "../types"
 
 /**
- * 1866 API 商品数据（原始数据结构）
- * 1866 API 返回的商品信息格式
+ * 1688 API 商品数据（原始数据结构）
+ * 1688 API 返回的商品信息格式
  */
-export interface I1866Product {
+export interface I1688Product {
   /** 商品 ID */
   product_id: string
   /** 商品 SKU */
@@ -49,9 +49,9 @@ export interface I1866Product {
 }
 
 /**
- * 1866 API 响应结构
+ * 1688 API 响应结构
  */
-export interface I1866ApiResponse<T> {
+export interface I1688ApiResponse<T> {
   success: boolean
   data: T
   message?: string
@@ -59,10 +59,10 @@ export interface I1866ApiResponse<T> {
 }
 
 /**
- * 1866 API 商品列表响应
+ * 1688 API 商品列表响应
  */
-export interface I1866ProductListResponse {
-  products: I1866Product[]
+export interface I1688ProductListResponse {
+  products: I1688Product[]
   pagination: {
     page: number
     page_size: number
@@ -72,9 +72,9 @@ export interface I1866ProductListResponse {
 }
 
 /**
- * 1866 API 库存响应
+ * 1688 API 库存响应
  */
-export interface I1866StockResponse {
+export interface I1688StockResponse {
   sku: string
   available: number
   reserved: number
@@ -82,9 +82,9 @@ export interface I1866StockResponse {
 }
 
 /**
- * 将 1866 商品转换为通用批发商品格式
+ * 将 1688 商品转换为通用批发商品格式
  */
-export function transformI1866Product(product: I1866Product): WholesalerProduct {
+export function transformI1688Product(product: I1688Product): WholesalerProduct {
   // 收集所有图片
   const images = [
     product.image_url,
@@ -110,7 +110,7 @@ export function transformI1866Product(product: I1866Product): WholesalerProduct 
           height: product.dimensions.height_cm,
         }
       : undefined,
-    wholesaler: "1866",
+    wholesaler: "1688",
     updatedAt: product.last_update,
   }
 }

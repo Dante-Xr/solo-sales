@@ -7,8 +7,8 @@ import "server-only"
 
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { I1866Client } from "@/lib/wholesalers/1866/client"
-import { detectDuplicates, mapProducts } from "@/lib/wholesalers/1866/mapper"
+import { I1688Client } from "@/lib/wholesalers/1688/client"
+import { detectDuplicates, mapProducts } from "@/lib/wholesalers/1688/mapper"
 import type { ImportResult, MappedProduct, WholesalerClient } from "@/lib/wholesalers/types"
 import { badRequest, serviceUnavailable, validationError } from "@/server/contracts/errors"
 import { enqueueBackgroundJob } from "@/server/services/background-job-service"
@@ -22,11 +22,11 @@ import {
   findStockAlertLogs,
   markImportLogRunning,
   updateImportLogProgress,
-  upsertImportedProduct,
+  createImportedDraft,
 } from "@/server/repositories/inventory-repository"
 
 export const importRequestSchema = z.object({
-  wholesaler: z.enum(["1866"]).default("1866"),
+  wholesaler: z.enum(["1688"]).default("1688"),
   execution: z.enum(["sync", "async"]).default("sync"),
   options: z
     .object({
@@ -176,29 +176,26 @@ export async function importMappedProducts(
   for (let index = 0; index < products.length; index += batchSize) {
     const batch = products.slice(index, index + batchSize)
 
-    try {
-      await Promise.all(
-        batch.map((product) =>
-          upsertImportedProduct(prisma, {
-            id: `prod_${product.externalId}`,
-            sku: product.sku,
-            name: product.name,
-            description: product.description,
-            price: product.price,
-            stock: product.stock,
-            images: parseMappedImages(product.images),
-            isPublished: product.isPublished,
-          })
-        )
+    const results = await Promise.allSettled(
+      batch.map(async (product) =>
+        createImportedDraft(prisma, {
+          id: `prod_${product.externalId}`,
+          sku: product.sku,
+          name: product.name,
+          description: product.description,
+          price: product.price,
+          images: parseMappedImages(product.images),
+        })
       )
-
-      successCount += batch.length
-    } catch (error: unknown) {
-      const batchNumber = Math.floor(index / batchSize) + 1
-      const errorMessage = error instanceof Error ? error.message : "Unknown error"
-      errors.push(`Batch ${batchNumber}: ${errorMessage}`)
-      failCount += batch.length
-    }
+    )
+    results.forEach((result, offset) => {
+      if (result.status === "fulfilled") {
+        successCount++
+      } else {
+        failCount++
+        errors.push(`Row ${index + offset + 1}: draft creation failed`)
+      }
+    })
 
     // 每个批次结束后记录进度，前端日志页可以看到长任务的阶段性结果。
     await updateImportLogProgress(prisma, logId, {
@@ -280,16 +277,21 @@ export function parseMappedImages(images: string): string[] {
 }
 
 function createWholesalerClient(wholesaler: ImportRequestInput["wholesaler"]): WholesalerClient {
-  if (wholesaler !== "1866") throw badRequest(`不支持的批发商: ${wholesaler}`)
+  if (wholesaler !== "1688") throw badRequest(`不支持的批发商: ${wholesaler}`)
 
-  const apiKey = process.env.WHOLESALER_1866_API_KEY
+  // 现有协议由适配网关提供，不能把密钥直接发往推测的供应商域名。
+  const baseUrl = process.env.WHOLESALER_1688_BASE_URL?.trim()
+  if (!baseUrl || !URL.canParse(baseUrl) || new URL(baseUrl).origin !== baseUrl.replace(/\/$/, "") || !baseUrl.startsWith("https://")) {
+    throw serviceUnavailable("请设置 WHOLESALER_1688_BASE_URL 为 1688 商品网关的 HTTPS 根地址")
+  }
+  const apiKey = process.env.WHOLESALER_1688_API_KEY?.trim()
   if (!apiKey) {
-    throw serviceUnavailable("1866 API Key 未配置，请设置 WHOLESALER_1866_API_KEY 环境变量")
+    throw serviceUnavailable("1688 商品网关密钥未配置，请设置 WHOLESALER_1688_API_KEY 环境变量")
   }
 
-  return new I1866Client({
-    name: "1866",
-    baseUrl: process.env.WHOLESALER_1866_BASE_URL || "https://api.1866.com/v1",
+  return new I1688Client({
+    name: "1688",
+    baseUrl,
     apiKey,
     timeout: 30000,
     retryTimes: 3,

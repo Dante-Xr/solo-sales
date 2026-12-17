@@ -8,9 +8,16 @@
  * ============================================
  */
 
+/**
+ * 修改时间：2026-12-16 17:05:00 +08:00
+ * 修改内容：接入 useLocale 与 useSession，修复中文站默认英文与硬编码 guest userId 问题。
+ * 修改模型：Gemini
+ */
 "use client"
 
 import { useState } from "react"
+import { useLocale } from "next-intl"
+import { useSession } from "@/lib/auth-client"
 import { useCartStore } from "@/stores/useCartStore"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,7 +31,10 @@ interface CouponInputProps {
   isZh?: boolean
 }
 
-export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProps) {
+export function CouponInput({ onApply, onRemove, isZh }: CouponInputProps) {
+  const locale = useLocale()
+  const { data: session } = useSession()
+  const resolvedIsZh = isZh ?? locale === "zh"
   const [code, setCode] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +48,7 @@ export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProp
 
   const handleApply = async () => {
     if (!code.trim()) {
-      setError(isZh ? "请输入优惠券码" : "Please enter coupon code")
+      setError(resolvedIsZh ? "请输入优惠券码" : "Please enter coupon code")
       return
     }
 
@@ -52,7 +62,7 @@ export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProp
         body: JSON.stringify({
           code: code.trim(),
           cartTotal,
-          userId: "guest",
+          userId: session?.user?.id || "guest",
         }),
       })
 
@@ -66,10 +76,10 @@ export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProp
         })
         onApply?.(result.data.coupon, result.data.discount)
       } else {
-        setError(result.data?.error || (isZh ? "优惠券无效" : "Invalid coupon"))
+        setError(result.data?.error || (resolvedIsZh ? "优惠券无效" : "Invalid coupon"))
       }
     } catch {
-      setError(isZh ? "校验失败，请重试" : "Validation failed, please retry")
+      setError(resolvedIsZh ? "校验失败，请重试" : "Validation failed, please retry")
     } finally {
       setLoading(false)
     }
@@ -98,7 +108,7 @@ export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProp
             </div>
             <Button variant="ghost" size="sm" onClick={handleRemove}>
               <XCircle size={16} className="mr-1" />
-              {isZh ? "移除" : "Remove"}
+              {resolvedIsZh ? "移除" : "Remove"}
             </Button>
           </div>
         </CardContent>
@@ -114,7 +124,7 @@ export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProp
           <Input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder={isZh ? "输入优惠券码" : "Enter coupon code"}
+            placeholder={resolvedIsZh ? "输入优惠券码" : "Enter coupon code"}
             className="pl-9 font-mono"
             disabled={loading}
           />
@@ -122,7 +132,7 @@ export function CouponInput({ onApply, onRemove, isZh = false }: CouponInputProp
         <Button onClick={handleApply} disabled={loading || !code.trim()}>
           {loading ? (
             <Loader2 size={16} className="animate-spin" />
-          ) : isZh ? (
+          ) : resolvedIsZh ? (
             "应用"
           ) : (
             "Apply"
