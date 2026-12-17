@@ -13,7 +13,7 @@ export interface ProductItem {
   id: string
   name: string
   price: number
-  originalPrice: number
+  originalPrice?: number
   image: string
   sales: number
   description?: string
@@ -31,7 +31,6 @@ const CarouselCard = React.memo(function CarouselCard({
   isActive: boolean
   onClick: () => void
 }) {
-  const t = useTranslations('product')
   return (
     <div className="flex-none w-full">
       <div className="p-1 h-[250px] md:h-[350px] lg:h-[450px]">
@@ -47,14 +46,11 @@ const CarouselCard = React.memo(function CarouselCard({
               className="object-cover"
               priority={isActive}
             />
-            <div className="absolute top-4 right-4 bg-gradient-to-r from-brand-gradient-from to-brand-gradient-to text-brand-foreground text-xs font-bold px-3 py-1 rounded-full animate-pulse">
-              🔥 {t('limitedOffer')}
-            </div>
             <div className="absolute bottom-0 w-full bg-gradient-to-t from-black/80 to-transparent p-4 lg:p-6">
               <h3 className="text-white font-medium text-sm lg:text-base line-clamp-1">{product.name}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <span className="text-price font-bold text-sm lg:text-base">${product.price}</span>
-                <span className="text-muted-foreground text-xs lg:text-sm line-through">${product.originalPrice}</span>
+                {product.originalPrice != null && product.originalPrice > product.price && <span className="text-muted-foreground text-xs lg:text-sm line-through">${product.originalPrice}</span>}
               </div>
             </div>
           </CardContent>

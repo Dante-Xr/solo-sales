@@ -26,7 +26,7 @@ const ProductCard = React.memo(function ProductCard({
 }) {
   const router = useRouter()
   const t = useTranslations('product')
-  const discount = calculateDiscount(product.price, product.originalPrice)
+  const discount = product.originalPrice != null && product.originalPrice > product.price ? calculateDiscount(product.price, product.originalPrice) : 0
 
   const handleClick = () => {
     router.push(`/product/${product.id}`)

@@ -54,7 +54,7 @@ interface SearchProduct {
   id: string
   name: string
   price: number
-  originalPrice: number
+  originalPrice?: number
   image: string
   sales: number
   category: string
@@ -65,70 +65,6 @@ interface SearchProduct {
 
 /** 排序类型 */
 type SortType = SearchProductSortType
-
-/** 兜底演示商品数据 */
-const MOCK_PRODUCTS: SearchProduct[] = [
-  {
-    id: "prod_mock_001",
-    name: "TikTok爆款便携加湿器 | 带RGB氛围灯",
-    price: 29.99,
-    originalPrice: 49.99,
-    image: "https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&q=80&w=1000",
-    sales: 1580,
-    category: "home",
-    rating: 4.5,
-    inStock: true,
-    stock: 40,
-  },
-  {
-    id: "prod_mock_002",
-    name: "网红发光手机壳 | 磁吸充电",
-    price: 19.99,
-    originalPrice: 29.99,
-    image: "https://images.unsplash.com/photo-1601593346740-925612772716?auto=format&fit=crop&q=80&w=1000",
-    sales: 2340,
-    category: "electronics",
-    rating: 4.2,
-    inStock: true,
-    stock: 80,
-  },
-  {
-    id: "prod_mock_003",
-    name: "蓝牙无线运动耳机 | 防汗降噪",
-    price: 39.99,
-    originalPrice: 59.99,
-    image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=1000",
-    sales: 892,
-    category: "electronics",
-    rating: 4.7,
-    inStock: true,
-    stock: 25,
-  },
-  {
-    id: "prod_mock_004",
-    name: "迷你便携投影仪 | 家用高清",
-    price: 89.99,
-    originalPrice: 129.99,
-    image: "https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&q=80&w=1000",
-    sales: 456,
-    category: "electronics",
-    rating: 3.8,
-    inStock: false,
-    stock: 0,
-  },
-  {
-    id: "prod_mock_005",
-    name: "智能手表 GPS 心率监测",
-    price: 59.99,
-    originalPrice: 99.99,
-    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&q=80&w=1000",
-    sales: 1203,
-    category: "electronics",
-    rating: 4.1,
-    inStock: true,
-    stock: 15,
-  },
-]
 
 /** 排序选项列表 */
 const SORT_OPTIONS: { key: SortType; labelKey: string }[] = [
@@ -163,7 +99,7 @@ function SearchPageContent() {
     setFilters(getInitialSearchFilters(new URLSearchParams(searchParamString)))
   }, [searchParamString])
 
-  // 优先从真实商品 API 获取数据，若请求失败或暂无数据则回退至演示数据
+  // 从真实商品 API 获取数据，不以演示商品代替查询结果
   useEffect(() => {
     let active = true
     setIsLoadingProducts(true)
@@ -187,7 +123,7 @@ function SearchPageContent() {
               id: String(item.id),
               name: String(item.name ?? ""),
               price,
-              originalPrice: Number(item.originalPrice ?? Math.round(price * 1.4 * 100) / 100),
+              originalPrice: item.originalPrice != null ? Number(item.originalPrice) : undefined,
               image:
                 Array.isArray(item.images) && item.images.length > 0
                   ? String(item.images[0])
@@ -201,12 +137,12 @@ function SearchPageContent() {
           })
           setCatalogProducts(mapped)
         } else {
-          setCatalogProducts(MOCK_PRODUCTS)
+          setCatalogProducts([])
         }
       })
       .catch(() => {
-        // 离线或演示环境下保留兜底商品
-        if (active) setCatalogProducts(MOCK_PRODUCTS)
+        // 请求失败时清空结果，避免展示虚构商品
+        if (active) setCatalogProducts([])
       })
       .finally(() => {
         if (active) setIsLoadingProducts(false)

@@ -6,51 +6,43 @@
  * 修改模型：Gemini
  */
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useParams } from "next/navigation"
 import { useRouter } from "@/i18n/navigation"
 import useEmblaCarousel from "embla-carousel-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Star, ShoppingCart, Heart, ChevronDown, ChevronUp, X, ZoomIn, Minus, Plus } from "lucide-react"
 import { EnhancedCheckoutModal } from "@/components/checkout/EnhancedCheckoutModal"
 import { useCartStore } from "@/stores/useCartStore"
 import { useWishlistStore } from "@/stores/useWishlistStore"
-import { useTranslations, useLocale } from "next-intl"
+import { useTranslations } from "next-intl"
 import { ProductItem } from "@/components/storefront/HomeCarouselClient"
 import { ShareMenu } from "@/components/storefront/ShareMenu"
 import { ViewportWrapper } from "@/components/storefront/ViewportWrapper"
 import { StorefrontHeaderClient } from "@/components/storefront/StorefrontHeaderClient"
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter"
 import { PriceDisplay } from "@/components/storefront/PriceDisplay"
-import { VariantSelector, SelectedVariant } from "@/components/product/VariantSelector"
 import { RelatedProducts } from "@/components/product/RelatedProducts"
 import { TrustBar } from "@/components/product/TrustBadges"
 import { ProductReviews } from "@/components/product/ProductReviews"
-import { CountdownTimer } from "@/components/product/CountdownTimer"
 import { StockBadge } from "@/components/product/StockBadge"
 import { ProductDetailSkeleton } from "@/components/product/ProductDetailSkeleton"
 import Image from "next/image"
 
-// 默认促销结束时间只在模块加载时计算一次，避免组件渲染期间调用非纯函数。
-const DEFAULT_SALE_END = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
 export default function ProductDetailPage() {
   const params = useParams()
   const router = useRouter()
   const t = useTranslations()
-  const locale = useLocale()
   const { addToCart } = useCartStore()
   const { isInWishlist, toggleWishlist } = useWishlistStore()
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const [product, setProduct] = useState<ProductItem | null>(null)
   const [productImages, setProductImages] = useState<string[]>([])
   const [categoryId, setCategoryId] = useState<string>("")
-  const [selectedVariant, setSelectedVariant] = useState<SelectedVariant>({})
-  const [variantError, setVariantError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [descExpanded, setDescExpanded] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
@@ -58,7 +50,6 @@ export default function ProductDetailPage() {
   const [quantity, setQuantity] = useState(1)
   const [reviewStats, setReviewStats] = useState({ averageRating: 0, totalReviews: 0 })
   const [shareUrl, setShareUrl] = useState("")
-  const variantBoxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setShareUrl(window.location.href)
@@ -104,7 +95,6 @@ export default function ProductDetailPage() {
             name: p.name,
             description: p.description,
             price,
-            originalPrice: Math.round(price * 1.4 * 100) / 100,
             image: p.images?.[0] || "",
             sales: p._count?.orderItems ?? 0,
             stock: p.stock,
@@ -174,32 +164,8 @@ export default function ProductDetailPage() {
   const shareTitle = `${detailProduct.name} - ${t("product.checkThisOut")}`
   const shareText = t("product.shareText", { name: detailProduct.name, price: detailProduct.price })
 
-  /** 校验规格是否选择完整（颜色与尺码） */
-  const validateVariantSelection = (): boolean => {
-    if (!selectedVariant.color || !selectedVariant.size) {
-      setVariantError(true)
-      variantBoxRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" })
-      toast.warning(
-        locale === "zh"
-          ? "请先选择商品颜色和尺码"
-          : "Please select color and size first"
-      )
-      return false
-    }
-    setVariantError(false)
-    return true
-  }
-
-  const handleVariantChange = (nextVariant: SelectedVariant) => {
-    setSelectedVariant(nextVariant)
-    if (nextVariant.color && nextVariant.size) {
-      setVariantError(false)
-    }
-  }
-
   const handleAddToCart = () => {
     if (isOutOfStock) return
-    if (!validateVariantSelection()) return
 
     addToCart(
       {
@@ -209,7 +175,6 @@ export default function ProductDetailPage() {
         price: detailProduct.price,
         originalPrice: detailProduct.originalPrice,
         image: detailProduct.image,
-        variant: { ...selectedVariant },
       },
       quantity
     )
@@ -224,7 +189,6 @@ export default function ProductDetailPage() {
 
   const handleBuyNow = () => {
     if (isOutOfStock) return
-    if (!validateVariantSelection()) return
     setIsCheckoutOpen(true)
   }
 
@@ -291,11 +255,6 @@ export default function ProductDetailPage() {
                               priority={idx === 0}
                             />
                           )}
-                          {idx === 0 && (
-                            <Badge className="absolute top-2 left-2 z-10 bg-brand text-xs text-brand-foreground">
-                              {t("product.limitedOffer")}
-                            </Badge>
-                          )}
                           <button
                             type="button"
                             onClick={() => toggleWishlist(product.id)}
@@ -338,7 +297,6 @@ export default function ProductDetailPage() {
 
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <StockBadge stock={product.stock ?? 0} />
-                <CountdownTimer targetDate={product.saleEndsAt || DEFAULT_SALE_END} label={t("product.saleEndsIn")} />
               </div>
 
               <div className="mb-3">
@@ -354,19 +312,6 @@ export default function ProductDetailPage() {
                     {descExpanded ? t("product.showLess") : t("product.showMore")}
                     {descExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   </button>
-                )}
-              </div>
-
-              <div
-                className={`mb-3 rounded-xl transition-colors ${
-                  variantError ? "border border-destructive bg-destructive/5 p-3" : ""
-                }`}
-              >
-                <VariantSelector selectedVariant={selectedVariant} onSelect={handleVariantChange} />
-                {variantError && (
-                  <p className="mt-2 text-xs font-medium text-destructive">
-                    {locale === "zh" ? "请选择颜色和尺码后再加入购物车" : "Please select color and size"}
-                  </p>
                 )}
               </div>
 
@@ -424,9 +369,6 @@ export default function ProductDetailPage() {
                       priority
                     />
                   )}
-                  <Badge className="absolute top-3 left-3 z-10 bg-brand text-brand-foreground">
-                    {t("product.limitedOffer")}
-                  </Badge>
                   <button
                     type="button"
                     onClick={() => toggleWishlist(product.id)}
@@ -487,21 +429,6 @@ export default function ProductDetailPage() {
 
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <StockBadge stock={product.stock ?? 0} />
-                  <CountdownTimer targetDate={product.saleEndsAt || DEFAULT_SALE_END} label={t("product.saleEndsIn")} />
-                </div>
-
-                <div
-                  ref={variantBoxRef}
-                  className={`mb-4 rounded-xl transition-colors ${
-                    variantError ? "border border-destructive bg-destructive/5 p-3" : ""
-                  }`}
-                >
-                  <VariantSelector selectedVariant={selectedVariant} onSelect={handleVariantChange} />
-                  {variantError && (
-                    <p className="mt-2 text-xs font-medium text-destructive">
-                      {locale === "zh" ? "请选择颜色和尺码后再加入购物车" : "Please select color and size"}
-                    </p>
-                  )}
                 </div>
 
                 {/* 购买数量步进器 */}

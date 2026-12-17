@@ -69,14 +69,11 @@ export function RelatedProducts({ categoryId, currentProductId }: RelatedProduct
               const price = typeof p.price === "object" && p.price !== null && "toNumber" in (p.price as object)
                 ? (p.price as { toNumber: () => number }).toNumber()
                 : Number(p.price)
-              const originalPrice = Math.round(price * 1.4 * 100) / 100
               return {
                 id: p.id as string,
                 name: p.name as string,
                 price,
-                originalPrice,
                 image: (p.images as string[])?.[0] || "",
-                discount: Math.round((1 - price / originalPrice) * 100),
               }
             })
           )

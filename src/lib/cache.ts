@@ -29,14 +29,14 @@ let fallbackLogged = false // 防止重复日志
 
 // 缓存键常量（使用 "solo:" 前缀避免与其他系统冲突）
 export const CACHE_KEYS = {
-  FEATURED_PRODUCTS: "solo:products:featured",
+  FEATURED_PRODUCTS: "solo:products:featured:v2",
   CATEGORY_PRODUCTS: (id: string) => `solo:products:category:${id}`,
   PRODUCT: (id: string) => `solo:products:${id}`,
   TRENDING_SEARCHES: "solo:search:trending",
   CART: (userId: string) => `solo:cart:${userId}`,
   ADMIN_DASHBOARD: () => "solo:admin:dashboard",
   PRODUCT_LIST: (params: string) => `solo:products:list:${params}`,
-  STOREFRONT_PRODUCTS: (filter: string) => `solo:products:storefront:${filter}`,
+  STOREFRONT_PRODUCTS: (filter: string) => `solo:products:storefront:v2:${filter}`,
   CUSTOMER_LIST: () => "solo:admin:customers",
   ADMIN_PERMISSIONS: (adminId: string) => `solo:admin:permissions:${adminId}`,
   ROLE_PERMISSIONS: (roleId: string) => `solo:admin:role:${roleId}`,

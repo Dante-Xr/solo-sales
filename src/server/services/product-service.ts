@@ -97,7 +97,7 @@ export type StorefrontProductItem = {
   name: string
   description: string
   price: number
-  originalPrice: number
+  originalPrice?: number
   image: string
   sales: number
   stock: number
@@ -270,7 +270,7 @@ async function clearProductCaches() {
   // 商品写操作后统一清理列表和 featured 缓存，避免前台/后台读到旧商品状态。
   await Promise.all([
     cacheDelPattern("solo:products:list:*"),
-    cacheDelPattern("solo:products:featured"),
+    cacheDelPattern("solo:products:featured*"),
     cacheDelPattern("solo:products:storefront:*"),
   ])
 }
@@ -378,7 +378,6 @@ export function transformFeaturedProduct(product: FeaturedProductSource): Storef
     name: product.name,
     description: product.description,
     price,
-    originalPrice: Math.round(price * 1.4 * 100) / 100,
     image: product.images[0] || "",
     sales: product._count?.orderItems ?? 0,
     stock: product.stock,
