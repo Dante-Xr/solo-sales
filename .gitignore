@@ -66,3 +66,23 @@ DEPLOYMENT.mdv1.6.5/Progress/
 
 # Figma reference project (not part of SoloSales)
 figma frontend enhance/
+
+# Test files are kept locally and excluded from GitHub
+**/__tests__/
+**/__mocks__/
+*.test.ts
+*.test.tsx
+*.test.js
+*.test.jsx
+*.test.mjs
+*.test.cjs
+*.spec.ts
+*.spec.tsx
+*.spec.js
+*.spec.jsx
+/tests/
+/scripts/node-tests/
+/scripts/test-*
+/jest.config.ts
+/jest.setup.ts
+/playwright.config.ts
